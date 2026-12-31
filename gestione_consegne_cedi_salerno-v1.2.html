@@ -1,0 +1,1905 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestione Consegne &amp; Traffico v1.2 — CE.DI. Salerno</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @page {
+      size: A4 landscape;
+      margin: 6mm;
+    }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    .tab-btn.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .print-doc {
+      display: none;
+    }
+    .group-block {
+      break-inside: avoid;
+      page-break-inside: avoid;
+      margin-bottom: 10px;
+    }
+    .group-bar {
+      background: #e5e7eb;
+      border: 1px solid #0f172a;
+      border-bottom: none;
+      padding: 4px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .group-sub {
+      background: #f3f4f6;
+      font-weight: 700;
+    }
+    @media print {
+      html, body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        color: #000000 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      body.mode-daily .print-daily {
+        display: block !important;
+      }
+      body.mode-daily .screen-daily {
+        display: none !important;
+      }
+      body.mode-loading #printLoadingDoc {
+        display: block !important;
+      }
+      body.mode-loading main > section {
+        display: none !important;
+      }
+      body.mode-bordereau #printBordereauDoc {
+        display: block !important;
+      }
+      body.mode-bordereau main > section {
+        display: none !important;
+      }
+      body.mode-summary #printSummaryDoc {
+        display: block !important;
+      }
+      body.mode-summary main > section {
+        display: none !important;
+      }
+      body.mode-guide main > section {
+        display: none !important;
+      }
+      body.mode-guide #panel-guide {
+        display: block !important;
+      }
+      body.page-break-groups .group-block + .group-block {
+        break-before: page;
+        page-break-before: always;
+      }
+      .group-bar, .group-sub, .print-table thead {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .print-table th, .print-table td {
+        border: 1px solid #000000 !important;
+        padding: 3px 5px !important;
+        font-size: 9.5px !important;
+        color: #000000 !important;
+      }
+      .print-table thead {
+        background: #e5e7eb !important;
+      }
+      .badge-print {
+        border: 1px solid #000000 !important;
+        padding: 1px 4px !important;
+        font-weight: bold !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen mode-daily">
+
+  <!-- HEADER SUPERIORE -->
+  <header class="no-print bg-slate-900 text-white border-b border-slate-700 sticky top-0 z-30">
+    <div class="max-w-[1640px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="text-[10px] uppercase tracking-widest text-slate-400">CE.DI. Salerno • Utility Logistica &amp; Traffico v1.2</div>
+        <h1 class="text-base font-bold leading-tight">Gestione Consegne, Clienti, Vettori &amp; Giri</h1>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" onclick="switchTab('daily')" id="tab-daily" class="tab-btn active text-xs font-semibold px-3 py-1.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 cursor-pointer">
+          Programmazione Giorno
+        </button>
+        <button type="button" onclick="switchTab('clients')" id="tab-clients" class="tab-btn text-xs font-semibold px-3 py-1.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 cursor-pointer">
+          Database Clienti (<span id="navClientsCount">0</span>)
+        </button>
+        <button type="button" onclick="switchTab('carriers')" id="tab-carriers" class="tab-btn text-xs font-semibold px-3 py-1.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 cursor-pointer">
+          Vettori &amp; Giri
+        </button>
+        <button type="button" onclick="switchTab('backup')" id="tab-backup" class="tab-btn text-xs font-semibold px-3 py-1.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 cursor-pointer">
+          Import / Backup
+        </button>
+        <button type="button" onclick="switchTab('guide')" id="tab-guide" class="tab-btn text-xs font-semibold px-3 py-1.5 rounded border border-amber-400 bg-amber-500 text-slate-950 hover:bg-amber-400 cursor-pointer">
+          Guida PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1640px] mx-auto p-3 lg:p-4 space-y-3">
+
+    <!-- BANNER STATO -->
+    <div id="toastBar" class="no-print hidden rounded-lg px-3.5 py-2 text-xs font-semibold border"></div>
+
+    <!-- ========================================== -->
+    <!-- TAB 1: PROGRAMMAZIONE GIORNALIERA          -->
+    <!-- ========================================== -->
+    <section id="panel-daily" class="space-y-3">
+
+      <!-- BARRA STRUMENTI DATA / FILTRI / PERCORSO / STAMPE -->
+      <div class="no-print bg-white border border-slate-300 rounded-lg p-3 space-y-2.5 shadow-sm">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div class="flex flex-wrap items-end gap-2">
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Data Carico (A)</label>
+              <input type="date" id="deliveryDateInput" onchange="changeDeliveryDate(this.value)" class="border border-slate-300 rounded px-2.5 py-1.5 text-xs font-bold bg-slate-50" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Schema Standard</label>
+              <div id="daySchemaBadge" class="border border-slate-300 bg-slate-100 rounded px-2.5 py-1.5 text-xs font-black text-slate-900">-</div>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Filtra Giro</label>
+              <select id="filterGiroSelect" onchange="renderDailyView()" class="border border-slate-300 rounded px-2.5 py-1.5 text-xs bg-white min-w-[130px]">
+                <option value="ALL">Tutti i giri</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Filtra Vettore</label>
+              <select id="filterCarrierSelect" onchange="renderDailyView()" class="border border-slate-300 rounded px-2.5 py-1.5 text-xs bg-white min-w-[135px]">
+                <option value="ALL">Tutti i vettori</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Sequenza Lista</label>
+              <select id="sequenceModeSelect" onchange="renderDailyView()" class="border border-sky-400 rounded px-2.5 py-1.5 text-xs font-bold bg-sky-50">
+                <option value="unload">Ordine di Scarico (1 → N)</option>
+                <option value="load">Ordine di Carico (N → 1)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Arrotondamento</label>
+              <select id="roundingModeSelect" onchange="changeRoundingMode(this.value)" class="border border-amber-400 rounded px-2.5 py-1.5 text-xs font-semibold bg-amber-50">
+                <option value="ceil">Per eccesso (↑)</option>
+                <option value="round">Matematico (≈)</option>
+                <option value="floor">Per difetto (↓)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="openRouteInMaps()" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-2.5 py-1.5 rounded cursor-pointer">
+              Apri Giro su Maps
+            </button>
+            <button type="button" onclick="suggestRouteOrder()" class="bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-bold px-2.5 py-1.5 rounded cursor-pointer">
+              Bozza Ordine (PR/Città)
+            </button>
+            <button type="button" onclick="exportDailySnapshotHtml()" class="bg-violet-700 hover:bg-violet-800 text-white text-xs font-bold px-2.5 py-1.5 rounded cursor-pointer">
+              Snapshot HTML
+            </button>
+            <button type="button" onclick="copyWhatsAppSummary()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-2.5 py-1.5 rounded cursor-pointer">
+              Copia WhatsApp
+            </button>
+            <button type="button" onclick="exportDailyCsv()" class="bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold px-2.5 py-1.5 rounded cursor-pointer">
+              CSV / Excel
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+          <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
+            <span>Usa <strong>▲ / ▼</strong> per ordinare i PV. Schemi consegna configurabili in <strong>Vettori &amp; Giri → Database Consegne</strong>.</span>
+            <label class="inline-flex items-center gap-1 font-semibold text-slate-800 cursor-pointer">
+              <input type="checkbox" id="pageBreakGroupsCheckbox" class="rounded" />
+              Salto pagina tra giri
+            </label>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="printDocument('daily')" class="bg-slate-900 hover:bg-black text-white text-xs font-bold px-3 py-1.5 rounded cursor-pointer">
+              Stampa A4
+            </button>
+            <button type="button" onclick="printDocument('loading')" class="bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold px-3 py-1.5 rounded cursor-pointer">
+              Lista di Carico (Banchina)
+            </button>
+            <button type="button" onclick="printDocument('bordereau')" class="bg-indigo-800 hover:bg-indigo-900 text-white text-xs font-bold px-3 py-1.5 rounded cursor-pointer">
+              Bordereau Autista
+            </button>
+            <button type="button" onclick="printDocument('summary')" class="bg-teal-800 hover:bg-teal-900 text-white text-xs font-bold px-3 py-1.5 rounded cursor-pointer">
+              PDF Riepilogo Giornaliero
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI / RIEPILOGO TOTALI + SUDDIVISIONE VETTORI -->
+      <div class="no-print grid grid-cols-2 lg:grid-cols-6 gap-2">
+        <div class="bg-white border border-slate-300 rounded-lg p-2.5">
+          <div class="text-[10px] uppercase font-bold text-slate-500">Consegne / Righe</div>
+          <div id="kpiRows" class="text-xl font-black text-slate-900">0</div>
+        </div>
+        <div class="bg-white border border-slate-300 rounded-lg p-2.5">
+          <div class="text-[10px] uppercase font-bold text-slate-500">Totale Colli</div>
+          <div id="kpiColli" class="text-xl font-black text-slate-900">0</div>
+        </div>
+        <div class="bg-white border border-slate-300 rounded-lg p-2.5">
+          <div class="text-[10px] uppercase font-bold text-slate-500">Totale P.Int.</div>
+          <div id="kpiPInt" class="text-xl font-black text-slate-900">0</div>
+        </div>
+        <div class="bg-amber-50 border border-amber-300 rounded-lg p-2.5">
+          <div class="text-[10px] uppercase font-bold text-amber-800">Totale Posti a Terra</div>
+          <div id="kpiPosti" class="text-xl font-black text-amber-950">0</div>
+        </div>
+        <div class="col-span-2 bg-white border border-slate-300 rounded-lg p-2.5">
+          <div class="text-[10px] uppercase font-bold text-slate-500 mb-1">Suddivisione Posti per Vettore</div>
+          <div id="kpiCarrierBreakdown" class="flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
+        </div>
+      </div>
+
+      <!-- SCHEDA VIAGGIO PER GIRO SELEZIONATO -->
+      <div id="tripHeaderCard" class="no-print hidden bg-sky-50 border border-sky-300 rounded-lg p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="text-xs font-black text-sky-950 uppercase tracking-wide">
+            Dettagli Viaggio per: <span id="tripGiroLabel"></span>
+          </div>
+          <span class="text-[10px] text-sky-800">Salvati automaticamente per questa data</span>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold text-sky-900 mb-0.5">Autista</label>
+            <input type="text" id="tripDriverInput" oninput="saveTripMeta()" placeholder="Nome autista..." class="w-full border border-sky-300 rounded px-2 py-1 text-xs bg-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-sky-900 mb-0.5">Mezzo</label>
+            <input type="text" id="tripVehicleInput" oninput="saveTripMeta()" placeholder="Es. Bilico / Motrice / Furgone" class="w-full border border-sky-300 rounded px-2 py-1 text-xs bg-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-sky-900 mb-0.5">Targa</label>
+            <input type="text" id="tripPlateInput" oninput="saveTripMeta()" placeholder="Es. AB123CD" class="w-full border border-sky-300 rounded px-2 py-1 text-xs uppercase bg-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-sky-900 mb-0.5">Note Giro</label>
+            <input type="text" id="tripNotesInput" oninput="saveTripMeta()" placeholder="Orario partenza, banchina..." class="w-full border border-sky-300 rounded px-2 py-1 text-xs bg-white" />
+          </div>
+        </div>
+      </div>
+
+      <!-- FORM INSERIMENTO RAPIDO RIGA CONSEGNA -->
+      <div class="no-print bg-white border-2 border-slate-800 rounded-lg p-3 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h2 class="text-xs font-black uppercase tracking-wide text-slate-900">+ Aggiungi Consegna alla Giornata</h2>
+          <span id="quickClientPreview" class="text-[11px] text-slate-600 font-semibold">Digita un codice o cerca per nome</span>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-6 lg:grid-cols-12 gap-2 items-end">
+          <div class="col-span-2 lg:col-span-2 relative">
+            <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Codice / Cerca Cliente</label>
+            <input type="text" id="addCodeInput" list="clientsDatalist" oninput="handleAddCodeInput(this.value)" placeholder="Es. 705031..." class="w-full border border-slate-400 rounded px-2 py-1.5 text-xs font-bold bg-white" />
+            <datalist id="clientsDatalist"></datalist>
+          </div>
+          <div class="col-span-1 lg:col-span-1">
+            <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Colli</label>
+            <input type="number" id="addColliInput" min="0" oninput="updateAddPostiPreview()" placeholder="0" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs bg-white" />
+          </div>
+          <div class="col-span-1 lg:col-span-1">
+            <label class="block text-[10px] font-bold text-slate-700 mb-0.5">P.Int.</label>
+            <input type="number" id="addPIntInput" min="0" oninput="updateAddPostiPreview()" placeholder="0" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs bg-white" />
+          </div>
+          <div class="col-span-1 lg:col-span-1">
+            <label class="block text-[10px] font-bold text-amber-800 mb-0.5">Posti (auto)</label>
+            <div id="addPostiPreview" class="border border-amber-300 bg-amber-50 rounded px-2 py-1.5 text-xs font-black text-amber-950 text-center">0</div>
+          </div>
+          <div class="col-span-1 lg:col-span-2">
+            <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Vettore</label>
+            <select id="addCarrierSelect" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs bg-white"></select>
+          </div>
+          <div class="col-span-1 lg:col-span-1">
+            <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Giro</label>
+            <select id="addGiroSelect" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs bg-white"></select>
+          </div>
+          <div class="col-span-1 lg:col-span-1">
+            <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Consegna</label>
+            <select id="addSchemaSelect" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs bg-white"></select>
+          </div>
+          <div class="col-span-1 lg:col-span-1">
+            <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Urgenza</label>
+            <select id="addBadgeSelect" class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs bg-white">
+              <option value="">Normale</option>
+              <option value="URGENTE">URGENTE</option>
+              <option value="SCARICO DIRETTO">SCARICO DIRETTO</option>
+              <option value="BONIFICO ANTICIPATO">BONIFICO ANT.</option>
+              <option value="NOTE MODERNA">NOTE MODERNA</option>
+              <option value="PIATTAFORMA">PIATTAFORMA</option>
+            </select>
+          </div>
+          <div class="col-span-2 lg:col-span-1">
+            <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Note</label>
+            <input type="text" id="addNoteInput" placeholder="Note..." class="w-full border border-slate-300 rounded px-2 py-1.5 text-xs bg-white" />
+          </div>
+          <div class="col-span-2 lg:col-span-1">
+            <button type="button" onclick="addDeliveryRow()" class="w-full bg-slate-900 hover:bg-black text-white font-bold text-xs py-1.5 px-2 rounded cursor-pointer">
+              Aggiungi
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- INTESTAZIONE VISIBILE SOLO IN STAMPA A4 STANDARD -->
+      <div class="print-doc print-daily mb-2 border-b-2 border-black pb-2">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider">CE.DI. SALERNO — PROGRAMMAZIONE CONSEGNE &amp; TRAFFICO</div>
+            <div id="printTitleLine" class="text-base font-black uppercase"></div>
+          </div>
+          <div id="printTotalsLine" class="text-right text-xs font-bold"></div>
+        </div>
+        <div id="printTripLine" class="text-[11px] font-semibold mt-1"></div>
+      </div>
+
+      <!-- TABELLA CONSEGNE DEL GIORNO -->
+      <div class="screen-daily bg-white border border-slate-300 rounded-lg overflow-x-auto shadow-sm">
+        <table class="print-table w-full border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-800 text-white text-[10px] uppercase tracking-wider">
+              <th class="px-2 py-2 text-center w-14">Ord.</th>
+              <th class="px-2 py-2 text-left">Codice</th>
+              <th class="px-2 py-2 text-left">Ragione Sociale / Note</th>
+              <th class="px-2 py-2 text-left">Località / Indirizzo</th>
+              <th class="px-2 py-2 text-center">PR</th>
+              <th class="px-2 py-2 text-center">Carico → Scarico</th>
+              <th class="px-2 py-2 text-center">Fatture/DDT</th>
+              <th class="px-2 py-2 text-center">Colli</th>
+              <th class="px-2 py-2 text-center">P.Int.</th>
+              <th class="px-2 py-2 text-center bg-amber-600">Posti</th>
+              <th class="px-2 py-2 text-left">Vettore</th>
+              <th class="px-2 py-2 text-left">Giro</th>
+              <th class="no-print px-2 py-2 text-center">Maps</th>
+              <th class="no-print px-2 py-2 text-center">Azioni</th>
+            </tr>
+          </thead>
+          <tbody id="dailyTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- DOCUMENTO STAMPA: LISTA DI CARICO BANCHINA -->
+    <!-- ========================================== -->
+    <section id="printLoadingDoc" class="print-doc bg-white p-2">
+      <div class="border-b-2 border-black pb-2 mb-2 flex items-start justify-between">
+        <div>
+          <div class="text-[10px] font-bold uppercase">CE.DI. SALERNO — LISTA DI CARICO BANCHINA</div>
+          <h2 id="loadDocTitle" class="text-lg font-black uppercase"></h2>
+          <div id="loadDocMeta" class="text-xs font-semibold mt-0.5"></div>
+        </div>
+        <div id="loadDocTotals" class="text-right text-xs font-bold"></div>
+      </div>
+      <div id="loadDocContent"></div>
+      <div class="mt-4 grid grid-cols-3 gap-6 text-[11px]">
+        <div class="border-t border-black pt-1">Capoturno / Responsabile Banchina</div>
+        <div class="border-t border-black pt-1">Operatore Carrellista</div>
+        <div class="border-t border-black pt-1">Ora Fine Carico / Firma</div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- DOCUMENTO STAMPA: BORDEREAU AUTISTA          -->
+    <!-- ========================================== -->
+    <section id="printBordereauDoc" class="print-doc bg-white p-2">
+      <div class="border-b-2 border-black pb-2 mb-2 flex items-start justify-between">
+        <div>
+          <div class="text-[10px] font-bold uppercase">CE.DI. SALERNO — BORDEREAU DI CONSEGNA AUTISTA</div>
+          <h2 id="bordDocTitle" class="text-lg font-black uppercase"></h2>
+          <div id="bordDocMeta" class="text-xs font-semibold mt-0.5"></div>
+        </div>
+        <div id="bordDocTotals" class="text-right text-xs font-bold"></div>
+      </div>
+      <div id="bordDocContent"></div>
+      <div class="mt-4 grid grid-cols-2 gap-8 text-[11px]">
+        <div class="border border-black p-2 h-20">
+          <div class="font-bold uppercase text-[10px]">Dichiarazione / Riserve del Vettore</div>
+        </div>
+        <div class="border border-black p-2 h-20">
+          <div class="font-bold uppercase text-[10px]">Firma Autista per Presa in Carico</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- DOCUMENTO STAMPA: RIEPILOGO FINE GIORNATA   -->
+    <!-- ========================================== -->
+    <section id="printSummaryDoc" class="print-doc bg-white p-2">
+      <div class="border-b-2 border-black pb-2 mb-3 flex items-start justify-between">
+        <div>
+          <div class="text-[10px] font-bold uppercase">CE.DI. SALERNO — RIEPILOGO GIORNALIERO ARCHIVIO PDF</div>
+          <h2 id="sumDocTitle" class="text-lg font-black uppercase"></h2>
+          <div id="sumDocMeta" class="text-xs font-semibold mt-0.5"></div>
+        </div>
+        <div id="sumDocTotals" class="text-right text-xs font-bold"></div>
+      </div>
+      <div id="sumDocContent"></div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: DATABASE CLIENTI                    -->
+    <!-- ========================================== -->
+    <section id="panel-clients" class="hidden space-y-3">
+      <div class="bg-white border border-slate-300 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="text" id="clientSearchInput" oninput="renderClientsTable()" placeholder="Cerca codice, ragione sociale, città, PR..." class="border border-slate-300 rounded px-2.5 py-1.5 text-xs w-64 bg-white" />
+          <select id="clientCarrierFilter" onchange="renderClientsTable()" class="border border-slate-300 rounded px-2.5 py-1.5 text-xs bg-white">
+            <option value="ALL">Tutti i vettori</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="openClientModal()" class="bg-slate-900 hover:bg-black text-white text-xs font-bold px-3 py-1.5 rounded cursor-pointer">+ Nuovo Cliente</button>
+          <button type="button" onclick="exportClientsCsv()" class="bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold px-3 py-1.5 rounded cursor-pointer">Esporta DB Excel (.csv)</button>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-300 rounded-lg overflow-x-auto shadow-sm">
+        <table class="w-full border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-800 text-white text-[10px] uppercase tracking-wider">
+              <th class="px-2 py-2 text-left">Codice</th>
+              <th class="px-2 py-2 text-left">Ragione Sociale</th>
+              <th class="px-2 py-2 text-left">Località / Indirizzo</th>
+              <th class="px-2 py-2 text-center">PR</th>
+              <th class="px-2 py-2 text-left">Vettore</th>
+              <th class="px-2 py-2 text-left">Giro Predef.</th>
+              <th class="px-2 py-2 text-left">Pagamento / Trasp.</th>
+              <th class="px-2 py-2 text-left">Tel / Email</th>
+              <th class="px-2 py-2 text-left">Note / Orari / Sponda</th>
+              <th class="px-2 py-2 text-center">Maps</th>
+              <th class="px-2 py-2 text-center">Azioni</th>
+            </tr>
+          </thead>
+          <tbody id="clientsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: VETTORI, GIRI & CONSEGNE            -->
+    <!-- ========================================== -->
+    <section id="panel-carriers" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white border border-slate-300 rounded-lg p-3 space-y-3 shadow-sm">
+          <h2 class="text-sm font-black uppercase text-slate-900 border-b border-slate-200 pb-2">Database Vettori</h2>
+          <div class="flex gap-2">
+            <input type="text" id="newCarrierName" placeholder="Nome vettore (es. ORILIA S.R.L.)" class="flex-1 border border-slate-300 rounded px-2 py-1.5 text-xs" />
+            <input type="text" id="newCarrierNote" placeholder="Note" class="flex-1 border border-slate-300 rounded px-2 py-1.5 text-xs" />
+            <button type="button" onclick="addCarrier()" class="bg-slate-900 hover:bg-black text-white text-xs font-bold px-3 py-1.5 rounded cursor-pointer">+ Aggiungi</button>
+          </div>
+          <ul id="carriersList" class="divide-y divide-slate-200 text-xs"></ul>
+        </div>
+
+        <div class="bg-white border border-slate-300 rounded-lg p-3 space-y-3 shadow-sm">
+          <h2 class="text-sm font-black uppercase text-slate-900 border-b border-slate-200 pb-2">Database Giri di Consegna</h2>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+            <input type="text" id="newGiroName" placeholder="Nome (es. Giro 4)" class="border border-slate-300 rounded px-2 py-1.5 text-xs" />
+            <input type="text" id="newGiroDriver" placeholder="Autista default" class="border border-slate-300 rounded px-2 py-1.5 text-xs" />
+            <input type="text" id="newGiroVehicle" placeholder="Mezzo default" class="border border-slate-300 rounded px-2 py-1.5 text-xs" />
+            <button type="button" onclick="addGiro()" class="bg-slate-900 hover:bg-black text-white text-xs font-bold px-3 py-1.5 rounded cursor-pointer">+ Aggiungi</button>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded p-2.5 space-y-2">
+            <div class="text-[11px] font-bold text-slate-800">Crea giri in serie (es. da Giro 4 a Giro 15)</div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <input type="text" id="batchGiroPrefix" value="Giro" class="w-24 border border-slate-300 rounded px-2 py-1 bg-white" />
+              <span>da</span>
+              <input type="number" id="batchGiroStart" min="1" value="4" class="w-16 border border-slate-300 rounded px-2 py-1 bg-white" />
+              <span>a</span>
+              <input type="number" id="batchGiroEnd" min="1" value="15" class="w-16 border border-slate-300 rounded px-2 py-1 bg-white" />
+              <button type="button" onclick="addGiriBatch()" class="bg-sky-700 hover:bg-sky-800 text-white font-bold px-3 py-1 rounded cursor-pointer">Crea Serie</button>
+            </div>
+          </div>
+
+          <ul id="giriList" class="divide-y divide-slate-200 text-xs"></ul>
+        </div>
+      </div>
+
+      <!-- DATABASE CONSEGNE (A×A, A×B, A×C, A×D...) + REGOLA SETTIMANALE -->
+      <div class="bg-white border border-slate-300 rounded-lg p-4 space-y-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div>
+            <h2 class="text-sm font-black uppercase text-slate-900">Database Consegne (Schemi A×A, A×B, A×C, A×D...)</h2>
+            <p class="text-[11px] text-slate-600">Definisci gli schemi di resa (offset in giorni rispetto al carico A) e la regola automatica per giorno della settimana.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="newSchemaCode" placeholder="Codice (es. A×E)" class="w-24 border border-slate-300 rounded px-2 py-1.5 text-xs font-bold" />
+            <input type="number" id="newSchemaDays" min="0" max="30" placeholder="+Giorni" class="w-20 border border-slate-300 rounded px-2 py-1.5 text-xs" />
+            <input type="text" id="newSchemaDesc" placeholder="Descrizione (es. +4 giorni)" class="w-44 border border-slate-300 rounded px-2 py-1.5 text-xs" />
+            <button type="button" onclick="addDeliverySchema()" class="bg-slate-900 hover:bg-black text-white text-xs font-bold px-3 py-1.5 rounded cursor-pointer">+ Aggiungi Schema</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div>
+            <div class="text-[11px] font-bold uppercase text-slate-700 mb-1.5">Schemi Disponibili</div>
+            <div class="border border-slate-200 rounded overflow-hidden">
+              <table class="w-full border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 text-[10px] uppercase">
+                    <th class="px-2.5 py-1.5 text-left">Schema</th>
+                    <th class="px-2.5 py-1.5 text-center">Offset</th>
+                    <th class="px-2.5 py-1.5 text-left">Descrizione</th>
+                    <th class="px-2.5 py-1.5 text-center w-14">Azioni</th>
+                  </tr>
+                </thead>
+                <tbody id="deliverySchemasBody" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-[11px] font-bold uppercase text-slate-700 mb-1.5">Regola Automatica Giorno Carico → Schema (AUTO)</div>
+            <div id="weekdayRulesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 4: IMPORT MASSIVO & BACKUP             -->
+    <!-- ========================================== -->
+    <section id="panel-backup" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="bg-white border border-slate-300 rounded-lg p-4 space-y-3 shadow-sm">
+        <h2 class="text-sm font-black uppercase text-slate-900">Importazione Massiva Clienti da Excel</h2>
+        <p class="text-xs text-slate-600">Modalità <strong>Aggiungi / Aggiorna per Codice</strong>. Se la prima riga contiene intestazioni (es. <em>Codice, Vettore, Ragione Sociale...</em>), vengono riconosciute automaticamente; altrimenti si usa l'ordine: Codice | Vettore | Ragione Sociale | Località | Indirizzo | PR | Pagamento | Trasporto | Email | Telefono | Note | Giro.</p>
+        <textarea id="bulkImportText" rows="8" placeholder="Incolla qui le righe copiate da Excel..." class="w-full border border-slate-300 rounded p-2 text-[11px] font-mono bg-white"></textarea>
+        <div class="flex gap-2">
+          <button type="button" onclick="runBulkImport()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2 rounded cursor-pointer">Importa / Aggiorna Clienti</button>
+          <button type="button" onclick="document.getElementById('bulkImportText').value=''" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold px-3 py-2 rounded cursor-pointer">Pulisci</button>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-300 rounded-lg p-4 space-y-3 shadow-sm">
+        <h2 class="text-sm font-black uppercase text-slate-900">Backup &amp; Ripristino Completo (JSON)</h2>
+        <p class="text-xs text-slate-600">Scarica un backup prima di aggiornare il file o ripristina il tuo archivio esistente.</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="downloadFullBackup()" class="bg-slate-900 hover:bg-black text-white text-xs font-bold px-4 py-2 rounded cursor-pointer">Scarica Backup Completo (.json)</button>
+          <label class="bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold px-4 py-2 rounded cursor-pointer">
+            Ripristina Backup (.json)
+            <input type="file" accept=".json" onchange="restoreFullBackup(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 5: GUIDA OPERATIVA PDF                 -->
+    <!-- ========================================== -->
+    <section id="panel-guide" class="hidden bg-white border border-slate-300 rounded-lg p-5 space-y-5 shadow-sm max-w-5xl mx-auto">
+      <div class="flex flex-wrap items-start justify-between gap-3 border-b-2 border-slate-900 pb-3">
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-widest text-slate-500">CE.DI. Salerno — Manuale Operativo Rapido</div>
+          <h2 class="text-xl font-black text-slate-900">Guida all'Applicativo Gestione Consegne &amp; Traffico</h2>
+          <p class="text-xs text-slate-600 mt-1">Spiegazione semplice passo passo per dispatcher, traffico, banchina e sostituzioni.</p>
+        </div>
+        <button type="button" onclick="printDocument('guide')" class="no-print bg-slate-900 hover:bg-black text-white text-xs font-bold px-4 py-2 rounded cursor-pointer">
+          Salva / Stampa PDF
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs leading-relaxed">
+        <div class="border border-slate-200 rounded-lg p-3.5 bg-slate-50">
+          <h3 class="font-black uppercase text-slate-900 mb-1.5">1. Regola d'Oro &amp; Salvataggio</h3>
+          <ul class="list-disc pl-4 space-y-1 text-slate-700">
+            <li>I dati (clienti, vettori, giri, schemi consegna, storico giorni, viaggi) si salvano <strong>automaticamente nel browser</strong> su questo PC.</li>
+            <li>Un solo operatore (dispatcher) modifica la programmazione; ai colleghi del traffico si invia lo <strong>Snapshot HTML</strong> di sola lettura (a tema chiaro forzato).</li>
+            <li><strong>Prima di aggiornare il file HTML</strong> o cambiare PC, fai sempre <em>Import / Backup → Scarica Backup Completo (.json)</em>.</li>
+          </ul>
+        </div>
+
+        <div class="border border-slate-200 rounded-lg p-3.5 bg-slate-50">
+          <h3 class="font-black uppercase text-slate-900 mb-1.5">2. Database Consegne (A×A, A×B, A×C, A×D...)</h3>
+          <ul class="list-disc pl-4 space-y-1 text-slate-700">
+            <li>In <strong>Vettori &amp; Giri</strong> puoi aggiungere/eliminare schemi di resa e impostare la regola automatica per giorno della settimana.</li>
+            <li>Sulla singola riga puoi sempre forzare uno schema diverso per deroghe o scarichi diretti.</li>
+          </ul>
+        </div>
+
+        <div class="border border-slate-200 rounded-lg p-3.5">
+          <h3 class="font-black uppercase text-slate-900 mb-1.5">3. Flusso Giornaliero (Programmazione Giorno)</h3>
+          <ol class="list-decimal pl-4 space-y-1 text-slate-700">
+            <li>Seleziona la <strong>Data Carico (A)</strong>.</li>
+            <li>Digita il <strong>Codice Cliente</strong>: anagrafica, vettore e giro predefiniti si compilano da soli.</li>
+            <li>Inserisci solo <strong>Colli</strong> e <strong>P.Int.</strong>: i <strong>Posti</strong> si calcolano con <span class="font-mono">(Colli/70 + 0,5) + P.Int.</span>.</li>
+            <li>Le modifiche all'anagrafica clienti si sincronizzano in tempo reale sulle righe già caricate.</li>
+          </ol>
+        </div>
+
+        <div class="border border-slate-200 rounded-lg p-3.5">
+          <h3 class="font-black uppercase text-slate-900 mb-1.5">4. Giri, Percorso Maps &amp; Ordine Mezzo</h3>
+          <ul class="list-disc pl-4 space-y-1 text-slate-700">
+            <li>In <strong>Vettori &amp; Giri</strong> puoi aggiungere giri singoli, <strong>creare serie</strong> (es. Giro 4–15) o <strong>rinominare</strong> un giro esistente.</li>
+            <li>Usa <em>Bozza Ordine (PR/Città)</em> e rifinisci con <strong>▲ / ▼</strong>.</li>
+            <li>Con <em>Apri Giro su Maps</em> apri le tappe del filtro a partire da Salerno.</li>
+          </ul>
+        </div>
+
+        <div class="border border-slate-200 rounded-lg p-3.5 md:col-span-2">
+          <h3 class="font-black uppercase text-slate-900 mb-1.5">5. Stampe, Esportazioni &amp; Condivisione</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-slate-700">
+            <div><strong>Lista di Carico (Banchina):</strong> con <em>Tutti i giri</em> raggruppa i giri sullo stesso foglio con Carico 1..N / Scarico N..1 locale al giro.</div>
+            <div><strong>Bordereau Autista:</strong> riepilogo con indirizzi, telefoni clienti, Carico→Scarico, fatture/DDT, Posti vuoti da compilare a mano e spazi firma/riserve.</div>
+            <div><strong>PDF Riepilogativo Giornaliero:</strong> quadro completo di fine giornata con totali per vettore e per giro da salvare in archivio.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="no-print text-[11px] text-slate-500 pt-2 pb-4 flex items-center justify-between">
+      <span>Sviluppato da Filippo La Monica</span>
+      <span>CE.DI. Salerno — v1.2</span>
+    </footer>
+  </main>
+
+  <!-- MODALE CLIENTE -->
+  <div id="clientModal" class="no-print hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl p-4 space-y-3 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+        <h3 id="clientModalTitle" class="text-sm font-black uppercase">Nuovo Cliente</h3>
+        <button type="button" onclick="closeClientModal()" class="text-slate-500 hover:text-black font-bold text-sm cursor-pointer">✕</button>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-2.5 text-xs">
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Codice *</label><input type="text" id="mcCode" class="w-full border border-slate-300 rounded px-2 py-1.5 font-bold" /></div>
+        <div class="md:col-span-2"><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Ragione Sociale *</label><input type="text" id="mcName" class="w-full border border-slate-300 rounded px-2 py-1.5 font-bold" /></div>
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Località</label><input type="text" id="mcCity" class="w-full border border-slate-300 rounded px-2 py-1.5" /></div>
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Indirizzo</label><input type="text" id="mcAddress" class="w-full border border-slate-300 rounded px-2 py-1.5" /></div>
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">PR</label><input type="text" id="mcProv" maxlength="3" class="w-full border border-slate-300 rounded px-2 py-1.5 uppercase" /></div>
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Vettore</label><select id="mcCarrier" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white"></select></div>
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Giro Predefinito</label><select id="mcGiro" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white"></select></div>
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Giorno Rubrica</label><input type="text" id="mcDay" class="w-full border border-slate-300 rounded px-2 py-1.5" /></div>
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Pagamento</label><input type="text" id="mcPayment" class="w-full border border-slate-300 rounded px-2 py-1.5" /></div>
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Trasporto</label><input type="text" id="mcTransport" class="w-full border border-slate-300 rounded px-2 py-1.5" /></div>
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Sponda</label><select id="mcTailLift" class="w-full border border-slate-300 rounded px-2 py-1.5 bg-white"><option value="">Non spec.</option><option value="SÌ">SÌ</option><option value="NO">NO</option></select></div>
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Telefono</label><input type="text" id="mcPhone" class="w-full border border-slate-300 rounded px-2 py-1.5" /></div>
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Email</label><input type="text" id="mcEmail" class="w-full border border-slate-300 rounded px-2 py-1.5" /></div>
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Orari Scarico</label><input type="text" id="mcHours" class="w-full border border-slate-300 rounded px-2 py-1.5" /></div>
+        <div class="col-span-2 md:col-span-3"><label class="block text-[10px] font-bold text-slate-600 mb-0.5">Note Fisse</label><textarea id="mcNotes" rows="2" class="w-full border border-slate-300 rounded px-2 py-1.5"></textarea></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+        <button type="button" onclick="closeClientModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold px-4 py-1.5 rounded cursor-pointer">Annulla</button>
+        <button type="button" onclick="saveClientFromModal()" class="bg-slate-900 hover:bg-black text-white text-xs font-bold px-4 py-1.5 rounded cursor-pointer">Salva Cliente</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'cedi_salerno_gestione_consegne_v1';
+    const HUB_ORIGIN = 'Via Andrea De Luca 24, Salerno, SA';
+    const DAY_NAMES_SHORT = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
+    const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+    function getTodayIso() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function parseIsoDate(iso) {
+      const [y, m, d] = String(iso || '').split('-').map(Number);
+      return new Date(y || 2026, (m || 1) - 1, d || 1);
+    }
+
+    function addDaysIso(iso, days) {
+      const dt = parseIsoDate(iso);
+      dt.setDate(dt.getDate() + days);
+      return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+    }
+
+    function createDefaultSchemas() {
+      return [
+        { code: 'A×A', days: 0, desc: 'Stesso giorno (carico e scarico oggi)' },
+        { code: 'A×B', days: 1, desc: 'Giorno successivo (+1 giorno)' },
+        { code: 'A×C', days: 2, desc: 'Due giorni dopo (+2 giorni, es. Sab → Lun)' },
+        { code: 'A×D', days: 3, desc: 'Tre giorni dopo (+3 giorni)' }
+      ];
+    }
+
+    function createDefaultWeekdayRules() {
+      return {
+        1: 'A×B',
+        2: 'A×B',
+        3: 'A×B',
+        4: 'A×B',
+        5: 'A×B',
+        6: 'A×C',
+        0: 'A×B'
+      };
+    }
+
+    function createDefaultData() {
+      return {
+        roundingMode: 'ceil',
+        carriers: [
+          { name: 'ORILIA S.R.L.', note: 'Consegne dirette / ns. vettore principale' },
+          { name: 'ITALIA SERVICE', note: 'Piattaforma Maddaloni (clienti piccoli NA/CE)' },
+          { name: 'FRANCO BANCHINA', note: 'Ritiro cliente con proprio vettore' },
+          { name: 'SCHETTINI GROUP', note: 'Vettore partner' }
+        ],
+        giri: [
+          { name: 'Giro 1', driver: '', vehicle: '' },
+          { name: 'Giro 2', driver: '', vehicle: '' },
+          { name: 'Giro 3', driver: '', vehicle: '' },
+          { name: 'Piattaforma Maddaloni', driver: '', vehicle: 'Navetta' },
+          { name: 'Franco Banchina', driver: '', vehicle: 'Ritiro Cliente' }
+        ],
+        deliverySchemas: createDefaultSchemas(),
+        weekdaySchemaRules: createDefaultWeekdayRules(),
+        clients: [],
+        days: {},
+        trips: {}
+      };
+    }
+
+    let db = loadDb();
+    let currentDate = getTodayIso();
+    let editingClientCode = null;
+
+    function loadDb() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultData();
+        const parsed = Object.assign(createDefaultData(), JSON.parse(raw));
+        if (!Array.isArray(parsed.deliverySchemas) || !parsed.deliverySchemas.length) {
+          parsed.deliverySchemas = createDefaultSchemas();
+        }
+        parsed.weekdaySchemaRules = Object.assign(createDefaultWeekdayRules(), parsed.weekdaySchemaRules || {});
+        return parsed;
+      } catch (_) {
+        return createDefaultData();
+      }
+    }
+
+    function saveDb() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (_) {}
+      document.getElementById('navClientsCount').textContent = db.clients.length;
+    }
+
+    function getDefaultSchemaForDate(iso) {
+      const dow = parseIsoDate(iso).getDay();
+      const ruleCode = (db.weekdaySchemaRules && db.weekdaySchemaRules[dow]) || (dow === 6 ? 'A×C' : 'A×B');
+      if (db.deliverySchemas.some((s) => s.code === ruleCode)) return ruleCode;
+      return dow === 6 ? 'A×C' : 'A×B';
+    }
+
+    function normalizeLegacySchemaCode(code) {
+      if (!code || code === 'AUTO') return 'AUTO';
+      if (code === 'AA') return 'A×A';
+      if (code === 'AB') return 'A×B';
+      if (code === 'AC') return 'A×C';
+      if (code === 'AD') return 'A×D';
+      return code;
+    }
+
+    function resolveDeliveryWindow(loadIso, schemaMode) {
+      const norm = normalizeLegacySchemaCode(schemaMode);
+      const code = (!norm || norm === 'AUTO') ? getDefaultSchemaForDate(loadIso) : norm;
+      const found = db.deliverySchemas.find((s) => s.code === code);
+      const offset = found ? Number(found.days) || 0 : 1;
+      const unloadIso = addDaysIso(loadIso, offset);
+      const loadDay = DAY_NAMES_SHORT[parseIsoDate(loadIso).getDay()];
+      const unloadDay = DAY_NAMES_SHORT[parseIsoDate(unloadIso).getDay()];
+      return {
+        mode: code,
+        labelCode: code,
+        unloadIso,
+        shortText: `${loadDay} → ${unloadDay} (${code})`,
+        dateText: `${loadIso.split('-').reverse().join('/')} → ${unloadIso.split('-').reverse().join('/')}`
+      };
+    }
+
+    function showToast(msg, isError) {
+      const bar = document.getElementById('toastBar');
+      bar.textContent = msg;
+      bar.className = isError
+        ? 'no-print rounded-lg px-3.5 py-2 text-xs font-semibold border bg-red-50 border-red-300 text-red-900'
+        : 'no-print rounded-lg px-3.5 py-2 text-xs font-semibold border bg-emerald-50 border-emerald-300 text-emerald-900';
+      setTimeout(() => bar.classList.add('hidden'), 4200);
+    }
+
+    function escapeHtml(v) {
+      return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function buildMapsUrl(address, city, prov) {
+      const q = [address, city, prov].filter(Boolean).join(', ');
+      return q ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) : '';
+    }
+
+    function calcPostiRaw(colli, pInt) {
+      const c = Number(colli) || 0;
+      const p = Number(pInt) || 0;
+      if (c <= 0 && p <= 0) return 0;
+      return (c / 70 + (c > 0 ? 0.5 : 0)) + p;
+    }
+
+    function formatPosti(colli, pInt) {
+      const raw = calcPostiRaw(colli, pInt);
+      if (raw === 0) return 0;
+      if (db.roundingMode === 'floor') return Math.floor(raw);
+      if (db.roundingMode === 'round') return Math.round(raw);
+      return Math.ceil(raw);
+    }
+
+    function syncClientsIntoDays(targetCode) {
+      const codeFilter = targetCode ? String(targetCode).trim().toLowerCase() : null;
+      const map = new Map(db.clients.map((c) => [String(c.code).trim().toLowerCase(), c]));
+      let updatedRows = 0;
+
+      Object.values(db.days || {}).forEach((rows) => {
+        (rows || []).forEach((r) => {
+          const key = String(r.code || '').trim().toLowerCase();
+          if (!key || (codeFilter && key !== codeFilter)) return;
+          const cl = map.get(key);
+          if (!cl) return;
+          r.name = cl.name || r.name;
+          r.city = cl.city || '';
+          r.address = cl.address || '';
+          r.prov = cl.prov || '';
+          r.payment = cl.payment || '';
+          r.phone = cl.phone || '';
+          if (!r.carrier && cl.carrier) r.carrier = cl.carrier;
+          if (!r.giro && cl.giro) r.giro = cl.giro;
+          updatedRows++;
+        });
+      });
+      return updatedRows;
+    }
+
+    function switchTab(tab) {
+      ['daily', 'clients', 'carriers', 'backup', 'guide'].forEach((t) => {
+        document.getElementById('panel-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+      });
+      if (tab === 'clients') renderClientsTable();
+      if (tab === 'carriers') renderCarriersAndGiri();
+      if (tab === 'daily') renderDailyView();
+    }
+
+    function populateDropdowns() {
+      const prevFilterGiro = document.getElementById('filterGiroSelect').value;
+      const carrierOpts = db.carriers.map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+      const giroOpts = db.giri.map((g) => `<option value="${escapeHtml(g.name)}">${escapeHtml(g.name)}</option>`).join('');
+      const schemaOpts = `<option value="AUTO">Auto (Giorno)</option>` + db.deliverySchemas
+        .map((s) => `<option value="${escapeHtml(s.code)}">${escapeHtml(s.code)} (+${Number(s.days) || 0}g)</option>`)
+        .join('');
+
+      document.getElementById('addCarrierSelect').innerHTML = carrierOpts;
+      document.getElementById('mcCarrier').innerHTML = `<option value="">-- Nessuno --</option>` + carrierOpts;
+      document.getElementById('filterCarrierSelect').innerHTML = `<option value="ALL">Tutti i vettori</option>` + carrierOpts;
+      document.getElementById('clientCarrierFilter').innerHTML = `<option value="ALL">Tutti i vettori</option>` + carrierOpts;
+
+      document.getElementById('addGiroSelect').innerHTML = `<option value="">-- Da assegnare --</option>` + giroOpts;
+      document.getElementById('mcGiro').innerHTML = `<option value="">-- Nessuno --</option>` + giroOpts;
+      document.getElementById('addSchemaSelect').innerHTML = schemaOpts;
+
+      const filterGiroEl = document.getElementById('filterGiroSelect');
+      filterGiroEl.innerHTML = `<option value="ALL">Tutti i giri</option>` + giroOpts;
+      if (prevFilterGiro && [...filterGiroEl.options].some((o) => o.value === prevFilterGiro)) {
+        filterGiroEl.value = prevFilterGiro;
+      }
+
+      document.getElementById('clientsDatalist').innerHTML = db.clients
+        .map((c) => `<option value="${escapeHtml(c.code)}">${escapeHtml(c.name)} (${escapeHtml(c.city)} ${escapeHtml(c.prov)})</option>`)
+        .join('');
+    }
+
+    function changeDeliveryDate(newDate) {
+      if (!newDate) return;
+      currentDate = newDate;
+      renderDailyView();
+    }
+
+    function changeRoundingMode(mode) {
+      db.roundingMode = mode;
+      saveDb();
+      updateAddPostiPreview();
+      renderDailyView();
+    }
+
+    function findClientByInput(val) {
+      const q = String(val || '').trim().toLowerCase();
+      if (!q) return null;
+      return db.clients.find((c) => c.code.toLowerCase() === q) || null;
+    }
+
+    function handleAddCodeInput(val) {
+      const cl = findClientByInput(val);
+      const preview = document.getElementById('quickClientPreview');
+      if (cl) {
+        preview.textContent = `${cl.name} — ${cl.city} (${cl.prov}) • ${cl.carrier || 'Nessun vettore'}`;
+        if (cl.carrier) document.getElementById('addCarrierSelect').value = cl.carrier;
+        if (cl.giro) document.getElementById('addGiroSelect').value = cl.giro;
+        if (cl.notes && !document.getElementById('addNoteInput').value) {
+          document.getElementById('addNoteInput').value = cl.notes;
+        }
+      } else {
+        preview.textContent = 'Digita un codice esistente o inserisci uno nuovo nel Database Clienti';
+      }
+    }
+
+    function updateAddPostiPreview() {
+      const colli = document.getElementById('addColliInput').value;
+      const pInt = document.getElementById('addPIntInput').value;
+      const raw = calcPostiRaw(colli, pInt);
+      const val = formatPosti(colli, pInt);
+      document.getElementById('addPostiPreview').textContent = raw > 0 ? `${val} (${raw.toFixed(1).replace('.', ',')})` : '0';
+    }
+
+    function getDayRows() {
+      if (!db.days[currentDate]) db.days[currentDate] = [];
+      return db.days[currentDate];
+    }
+
+    function addDeliveryRow() {
+      const code = document.getElementById('addCodeInput').value.trim();
+      const cl = findClientByInput(code);
+      if (!code) { showToast('Inserisci almeno un codice cliente.', true); return; }
+      getDayRows().push({
+        id: 'r_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        code: cl ? cl.code : code,
+        name: cl ? cl.name : code,
+        city: cl ? cl.city : '',
+        address: cl ? cl.address : '',
+        prov: cl ? cl.prov : '',
+        payment: cl ? cl.payment : '',
+        phone: cl ? cl.phone : '',
+        deliverySchema: document.getElementById('addSchemaSelect').value || 'AUTO',
+        invoices: '',
+        colli: Number(document.getElementById('addColliInput').value) || 0,
+        pInt: Number(document.getElementById('addPIntInput').value) || 0,
+        carrier: document.getElementById('addCarrierSelect').value || (cl ? cl.carrier : ''),
+        giro: document.getElementById('addGiroSelect').value || (cl ? cl.giro : ''),
+        badge: document.getElementById('addBadgeSelect').value || '',
+        note: document.getElementById('addNoteInput').value.trim()
+      });
+      saveDb();
+      document.getElementById('addCodeInput').value = '';
+      document.getElementById('addColliInput').value = '';
+      document.getElementById('addPIntInput').value = '';
+      document.getElementById('addNoteInput').value = '';
+      document.getElementById('addBadgeSelect').value = '';
+      document.getElementById('addSchemaSelect').value = 'AUTO';
+      document.getElementById('addPostiPreview').textContent = '0';
+      renderDailyView();
+    }
+
+    function deleteDeliveryRow(id) {
+      db.days[currentDate] = getDayRows().filter((r) => r.id !== id);
+      saveDb();
+      renderDailyView();
+    }
+
+    function moveRow(id, dir) {
+      const dayRows = getDayRows();
+      const idx = dayRows.findIndex((r) => r.id === id);
+      if (idx < 0) return;
+      const targetIdx = idx + dir;
+      if (targetIdx < 0 || targetIdx >= dayRows.length) return;
+      const tmp = dayRows[idx];
+      dayRows[idx] = dayRows[targetIdx];
+      dayRows[targetIdx] = tmp;
+      saveDb();
+      renderDailyView();
+    }
+
+    function suggestRouteOrder() {
+      const dayRows = getDayRows();
+      if (dayRows.length < 2) return;
+      dayRows.sort((a, b) => {
+        const ka = `${a.prov || 'ZZ'}|${a.city || 'ZZ'}|${a.name || ''}`.toLowerCase();
+        const kb = `${b.prov || 'ZZ'}|${b.city || 'ZZ'}|${b.name || ''}`.toLowerCase();
+        return ka.localeCompare(kb, 'it');
+      });
+      saveDb();
+      renderDailyView();
+      showToast('Bozza ordine applicata per PR/Città. Ora puoi rifinirla con ▲/▼.');
+    }
+
+    function openRouteInMaps() {
+      const rows = getFilteredDailyRows();
+      if (!rows.length) { showToast('Nessuna tappa nel filtro corrente.', true); return; }
+      const stops = rows.map((r) => [r.address, r.city, r.prov].filter(Boolean).join(', ')).filter(Boolean);
+      if (!stops.length) { showToast('Indirizzi mancanti per aprire Maps.', true); return; }
+      const url = 'https://www.google.com/maps/dir/' + [HUB_ORIGIN, ...stops].map(encodeURIComponent).join('/');
+      window.open(url, '_blank');
+    }
+
+    function updateRowField(id, field, value) {
+      const row = getDayRows().find((r) => r.id === id);
+      if (!row) return;
+      row[field] = (field === 'colli' || field === 'pInt') ? (Number(value) || 0) : value;
+      saveDb();
+      renderDailyView();
+    }
+
+    function getTripKey(giroName) {
+      return currentDate + '__' + giroName;
+    }
+
+    function saveTripMeta() {
+      const giro = document.getElementById('filterGiroSelect').value;
+      if (giro === 'ALL') return;
+      db.trips[getTripKey(giro)] = {
+        driver: document.getElementById('tripDriverInput').value.trim(),
+        vehicle: document.getElementById('tripVehicleInput').value.trim(),
+        plate: document.getElementById('tripPlateInput').value.trim().toUpperCase(),
+        notes: document.getElementById('tripNotesInput').value.trim()
+      };
+      saveDb();
+    }
+
+    function getBadgeHtml(badge) {
+      if (!badge) return '';
+      const map = {
+        'URGENTE': 'bg-red-600 text-white',
+        'SCARICO DIRETTO': 'bg-rose-700 text-white',
+        'BONIFICO ANTICIPATO': 'bg-amber-400 text-black',
+        'NOTE MODERNA': 'bg-indigo-700 text-white',
+        'PIATTAFORMA': 'bg-sky-700 text-white'
+      };
+      return `<span class="badge-print inline-block text-[9px] font-black uppercase px-1.5 py-0.5 rounded mr-1 ${map[badge] || 'bg-slate-700 text-white'}">${escapeHtml(badge)}</span>`;
+    }
+
+    function getFilteredDailyRows() {
+      const giroFilter = document.getElementById('filterGiroSelect').value;
+      const carrierFilter = document.getElementById('filterCarrierSelect').value;
+      const seqMode = document.getElementById('sequenceModeSelect').value;
+      const clientMap = new Map(db.clients.map((c) => [String(c.code).trim().toLowerCase(), c]));
+      const list = getDayRows()
+        .map((r, idx) => {
+          const cl = clientMap.get(String(r.code || '').trim().toLowerCase());
+          const merged = cl ? {
+            ...r,
+            name: cl.name || r.name,
+            city: cl.city || '',
+            address: cl.address || '',
+            prov: cl.prov || '',
+            payment: cl.payment || '',
+            phone: r.phone || cl.phone || ''
+          } : r;
+          return { row: merged, unloadSeq: idx + 1 };
+        })
+        .filter((x) => {
+          if (giroFilter !== 'ALL' && x.row.giro !== giroFilter) return false;
+          if (carrierFilter !== 'ALL' && x.row.carrier !== carrierFilter) return false;
+          return true;
+        });
+      if (seqMode === 'load') list.reverse();
+      return list.map((x, i) => ({
+        ...x.row,
+        unloadSeq: x.unloadSeq,
+        loadSeq: i + 1
+      }));
+    }
+
+    function getGroupedRowsOrdered(rows) {
+      const groupsMap = new Map();
+      rows.forEach((r) => {
+        const gName = r.giro || 'Senza Giro';
+        if (!groupsMap.has(gName)) groupsMap.set(gName, []);
+        groupsMap.get(gName).push(r);
+      });
+      const orderIndex = new Map(db.giri.map((g, i) => [g.name, i]));
+      return [...groupsMap.entries()].sort((a, b) => {
+        const ia = orderIndex.has(a[0]) ? orderIndex.get(a[0]) : 9999;
+        const ib = orderIndex.has(b[0]) ? orderIndex.get(b[0]) : 9999;
+        if (ia !== ib) return ia - ib;
+        return a[0].localeCompare(b[0], 'it');
+      });
+    }
+
+    function renderLoadingTableHtml(gRows, seqMode, showSubtotal) {
+      const n = gRows.length;
+      let gColli = 0, gPInt = 0, gPosti = 0;
+
+      const bodyHtml = gRows.map((r, i) => {
+        const c = Number(r.colli) || 0;
+        const pInt = Number(r.pInt) || 0;
+        const posti = formatPosti(c, pInt);
+        gColli += c;
+        gPInt += pInt;
+        gPosti += posti;
+
+        const caricoNum = i + 1;
+        const scaricoNum = n - i;
+        const win = resolveDeliveryWindow(currentDate, r.deliverySchema);
+
+        return `
+          <tr>
+            <td class="text-center font-black">${caricoNum}</td>
+            <td class="text-center font-bold">${scaricoNum}</td>
+            <td class="font-mono font-bold">${escapeHtml(r.code)}</td>
+            <td><b>${escapeHtml(r.name)}</b>${r.note ? ` — <i>${escapeHtml(r.note)}</i>` : ''}</td>
+            <td>${escapeHtml(r.city)} (${escapeHtml(r.prov)})</td>
+            <td class="text-center whitespace-nowrap">${escapeHtml(win.shortText)}</td>
+            <td class="text-center">${c}</td>
+            <td class="text-center">${pInt}</td>
+            <td class="text-center font-black">${posti}</td>
+            <td class="text-center">☐</td>
+          </tr>`;
+      }).join('');
+
+      const subRow = showSubtotal ? `
+        <tr class="group-sub">
+          <td colspan="6" class="text-right">TOTALE GIRO</td>
+          <td class="text-center">${gColli}</td>
+          <td class="text-center">${gPInt}</td>
+          <td class="text-center">${gPosti}</td>
+          <td></td>
+        </tr>` : '';
+
+      return `
+        <table class="print-table w-full border-collapse text-xs">
+          <thead>
+            <tr>
+              <th class="text-center w-12">Carico</th>
+              <th class="text-center w-12">Scarico</th>
+              <th class="text-left">Cod.</th>
+              <th class="text-left">Cliente / Note Banchina</th>
+              <th class="text-left">Destinazione</th>
+              <th class="text-center">Carico → Scarico</th>
+              <th class="text-center">Colli</th>
+              <th class="text-center">P.Int.</th>
+              <th class="text-center">Posti</th>
+              <th class="text-center w-12">Spunta</th>
+            </tr>
+          </thead>
+          <tbody>${bodyHtml}${subRow}</tbody>
+        </table>`;
+    }
+
+    function renderBordereauTableHtml(gRows) {
+      const clientMap = new Map(db.clients.map((c) => [String(c.code).trim().toLowerCase(), c]));
+      return `
+        <table class="print-table w-full border-collapse text-xs">
+          <thead>
+            <tr>
+              <th class="text-center w-8">N°</th>
+              <th class="text-left">Cliente / Telefono</th>
+              <th class="text-left">Indirizzo / Località</th>
+              <th class="text-center">Carico → Scarico</th>
+              <th class="text-left w-28">Fatture / DDT</th>
+              <th class="text-center w-16">Posti</th>
+              <th class="text-left w-36">Firma / Riserve</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${gRows.map((r, i) => {
+              const win = resolveDeliveryWindow(currentDate, r.deliverySchema);
+              const cl = clientMap.get(String(r.code || '').trim().toLowerCase());
+              const phone = r.phone || (cl && cl.phone) || '';
+              return `
+              <tr>
+                <td class="text-center font-bold">${i + 1}</td>
+                <td>
+                  <b>${escapeHtml(r.name)}</b> (${escapeHtml(r.code)})
+                  ${phone ? `<div style="font-size:8.5px;margin-top:1px;"><b>Tel:</b> ${escapeHtml(phone)}</div>` : ''}
+                </td>
+                <td>${escapeHtml(r.address)}, ${escapeHtml(r.city)} (${escapeHtml(r.prov)})</td>
+                <td class="text-center whitespace-nowrap">${escapeHtml(win.shortText)}</td>
+                <td>${escapeHtml(r.invoices || '')}</td>
+                <td class="text-center"></td>
+                <td></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    function renderDailyView() {
+      document.getElementById('deliveryDateInput').value = currentDate;
+      document.getElementById('roundingModeSelect').value = db.roundingMode || 'ceil';
+      const defaultWin = resolveDeliveryWindow(currentDate, 'AUTO');
+      document.getElementById('daySchemaBadge').textContent = `${defaultWin.labelCode} (${defaultWin.dateText})`;
+
+      const seqMode = document.getElementById('sequenceModeSelect').value;
+      const rows = getFilteredDailyRows();
+      const tbody = document.getElementById('dailyTableBody');
+
+      let totColli = 0, totPInt = 0, totPosti = 0;
+      const byCarrier = {};
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="14" class="text-center py-6 text-slate-500 text-xs">Nessuna consegna inserita per questa data / filtro.</td></tr>`;
+      } else {
+        tbody.innerHTML = rows.map((r, i) => {
+          const posti = formatPosti(r.colli, r.pInt);
+          totColli += Number(r.colli) || 0;
+          totPInt += Number(r.pInt) || 0;
+          totPosti += posti;
+          const cKey = r.carrier || 'Non spec.';
+          byCarrier[cKey] = (byCarrier[cKey] || 0) + posti;
+
+          const mapsUrl = buildMapsUrl(r.address, r.city, r.prov);
+          const carrierOpts = db.carriers.map((c) => `<option value="${escapeHtml(c.name)}" ${c.name === r.carrier ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+          const giroOpts = `<option value="">--</option>` + db.giri.map((g) => `<option value="${escapeHtml(g.name)}" ${g.name === r.giro ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('');
+          const displaySeq = seqMode === 'load' ? `C${i + 1}` : `S${r.unloadSeq}`;
+          const schemaVal = normalizeLegacySchemaCode(r.deliverySchema || 'AUTO');
+          const win = resolveDeliveryWindow(currentDate, schemaVal);
+          const rowSchemaOpts = `<option value="AUTO" ${schemaVal === 'AUTO' ? 'selected' : ''}>Auto</option>` + db.deliverySchemas
+            .map((s) => `<option value="${escapeHtml(s.code)}" ${s.code === schemaVal ? 'selected' : ''}>${escapeHtml(s.code)}</option>`)
+            .join('');
+
+          return `
+            <tr class="border-b border-slate-200 hover:bg-slate-50">
+              <td class="px-1.5 py-1.5 text-center align-top whitespace-nowrap">
+                <div class="font-black text-[10px] text-slate-700">${displaySeq}</div>
+                <div class="no-print flex justify-center gap-0.5 mt-0.5">
+                  <button type="button" onclick="moveRow('${r.id}',-1)" class="px-1 bg-slate-200 hover:bg-slate-300 rounded text-[9px] cursor-pointer">▲</button>
+                  <button type="button" onclick="moveRow('${r.id}',1)" class="px-1 bg-slate-200 hover:bg-slate-300 rounded text-[9px] cursor-pointer">▼</button>
+                </div>
+              </td>
+              <td class="px-2 py-1.5 font-mono font-bold align-top">${escapeHtml(r.code)}</td>
+              <td class="px-2 py-1.5 align-top">
+                <div class="font-bold text-slate-900">${getBadgeHtml(r.badge)}${escapeHtml(r.name)}</div>
+                ${r.note ? `<div class="text-[10px] text-rose-700 font-semibold mt-0.5">${escapeHtml(r.note)}</div>` : ''}
+              </td>
+              <td class="px-2 py-1.5 align-top">
+                <div class="font-semibold">${escapeHtml(r.city)}</div>
+                <div class="text-[10px] text-slate-600">${escapeHtml(r.address)}</div>
+              </td>
+              <td class="px-2 py-1.5 text-center font-bold align-top">${escapeHtml(r.prov)}</td>
+              <td class="px-2 py-1.5 text-center align-top whitespace-nowrap">
+                <div class="text-[10px] font-bold text-slate-800">${escapeHtml(win.shortText)}</div>
+                <select onchange="updateRowField('${r.id}','deliverySchema',this.value)" class="no-print mt-0.5 border border-slate-300 rounded px-1 py-0.5 text-[10px] bg-white">${rowSchemaOpts}</select>
+              </td>
+              <td class="px-2 py-1.5 text-center align-top">
+                <input type="text" value="${escapeHtml(r.invoices || '')}" onchange="updateRowField('${r.id}','invoices',this.value)" placeholder="N° fatt./DDT" class="no-print w-24 border border-slate-300 rounded px-1.5 py-0.5 text-[11px]" />
+                <span class="print-doc print-daily">${escapeHtml(r.invoices || '-')}</span>
+              </td>
+              <td class="px-2 py-1.5 text-center align-top">
+                <input type="number" min="0" value="${r.colli || ''}" onchange="updateRowField('${r.id}','colli',this.value)" class="no-print w-14 text-center border border-slate-300 rounded px-1 py-0.5 text-xs" />
+                <span class="print-doc print-daily font-bold">${r.colli || 0}</span>
+              </td>
+              <td class="px-2 py-1.5 text-center align-top">
+                <input type="number" min="0" value="${r.pInt || ''}" onchange="updateRowField('${r.id}','pInt',this.value)" class="no-print w-12 text-center border border-slate-300 rounded px-1 py-0.5 text-xs" />
+                <span class="print-doc print-daily font-bold">${r.pInt || 0}</span>
+              </td>
+              <td class="px-2 py-1.5 text-center font-black bg-amber-50 text-amber-950 align-top">${posti}</td>
+              <td class="px-2 py-1.5 align-top">
+                <select onchange="updateRowField('${r.id}','carrier',this.value)" class="no-print border border-slate-300 rounded px-1 py-0.5 text-[11px] bg-white max-w-[125px]">${carrierOpts}</select>
+                <span class="print-doc print-daily">${escapeHtml(r.carrier)}</span>
+              </td>
+              <td class="px-2 py-1.5 align-top">
+                <select onchange="updateRowField('${r.id}','giro',this.value)" class="no-print border border-slate-300 rounded px-1 py-0.5 text-[11px] bg-white max-w-[115px]">${giroOpts}</select>
+                <span class="print-doc print-daily">${escapeHtml(r.giro || '-')}</span>
+              </td>
+              <td class="no-print px-2 py-1.5 text-center align-top">
+                ${mapsUrl ? `<a href="${mapsUrl}" target="_blank" class="inline-block bg-sky-100 hover:bg-sky-200 text-sky-900 font-bold text-[10px] px-2 py-1 rounded">Maps</a>` : '-'}
+              </td>
+              <td class="no-print px-2 py-1.5 text-center align-top">
+                <button type="button" onclick="deleteDeliveryRow('${r.id}')" class="text-red-600 hover:text-red-800 font-bold text-[11px] cursor-pointer">✕</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('kpiRows').textContent = rows.length;
+      document.getElementById('kpiColli').textContent = totColli.toLocaleString('it-IT');
+      document.getElementById('kpiPInt').textContent = totPInt.toLocaleString('it-IT');
+      document.getElementById('kpiPosti').textContent = totPosti.toLocaleString('it-IT');
+      document.getElementById('kpiCarrierBreakdown').innerHTML = Object.entries(byCarrier).length
+        ? Object.entries(byCarrier).map(([k, v]) => `<span class="bg-slate-100 border border-slate-300 px-2 py-0.5 rounded">${escapeHtml(k)}: <span class="text-slate-950">${v}</span></span>`).join('')
+        : '<span class="text-slate-400 font-normal">Nessun dato</span>';
+
+      const giroSel = document.getElementById('filterGiroSelect').value;
+      const tripCard = document.getElementById('tripHeaderCard');
+      if (giroSel !== 'ALL') {
+        tripCard.classList.remove('hidden');
+        document.getElementById('tripGiroLabel').textContent = giroSel;
+        const gObj = db.giri.find((g) => g.name === giroSel) || {};
+        const t = db.trips[getTripKey(giroSel)] || {};
+        document.getElementById('tripDriverInput').value = t.driver || gObj.driver || '';
+        document.getElementById('tripVehicleInput').value = t.vehicle || gObj.vehicle || '';
+        document.getElementById('tripPlateInput').value = t.plate || '';
+        document.getElementById('tripNotesInput').value = t.notes || '';
+      } else {
+        tripCard.classList.add('hidden');
+      }
+
+      const d = currentDate.split('-').reverse().join('/');
+      const labelGiro = giroSel === 'ALL' ? 'Tutti i Giri' : giroSel;
+      const drv = giroSel !== 'ALL' ? document.getElementById('tripDriverInput').value : '';
+      const veh = giroSel !== 'ALL' ? document.getElementById('tripVehicleInput').value : '';
+      const plt = giroSel !== 'ALL' ? document.getElementById('tripPlateInput').value : '';
+      const metaStr = `Carico: ${d} (${defaultWin.dateText} • ${defaultWin.labelCode}) • Giro: ${labelGiro} • Autista: ${drv || '-'} • Mezzo: ${veh || '-'} • Targa: ${plt || '-'}`;
+      const totStr = `Righe: ${rows.length} | Colli: ${totColli} | P.Int.: ${totPInt} | Posti: ${totPosti}`;
+
+      document.getElementById('printTitleLine').textContent = `Data: ${d} — ${labelGiro} (${seqMode === 'load' ? 'Carico' : 'Scarico'})`;
+      document.getElementById('printTotalsLine').textContent = totStr;
+      document.getElementById('printTripLine').textContent = metaStr;
+
+      document.getElementById('loadDocTitle').textContent = `${labelGiro} — Data ${d}`;
+      document.getElementById('loadDocMeta').textContent = metaStr;
+      document.getElementById('loadDocTotals').textContent = totStr;
+
+      document.getElementById('bordDocTitle').textContent = `${labelGiro} — Data ${d}`;
+      document.getElementById('bordDocMeta').textContent = metaStr;
+      document.getElementById('bordDocTotals').textContent = `Righe: ${rows.length} | Posti: da compilare`;
+
+      const grouped = getGroupedRowsOrdered(rows);
+
+      if (giroSel !== 'ALL') {
+        document.getElementById('loadDocContent').innerHTML = renderLoadingTableHtml(rows, seqMode, true);
+        document.getElementById('bordDocContent').innerHTML = renderBordereauTableHtml(rows);
+      } else {
+        let loadHtml = '';
+        let bordHtml = '';
+        grouped.forEach(([gName, gRows]) => {
+          const gObj = db.giri.find((g) => g.name === gName) || {};
+          const t = db.trips[getTripKey(gName)] || {};
+          const gDrv = t.driver || gObj.driver || '-';
+          const gVeh = t.vehicle || gObj.vehicle || '-';
+          const gPlt = t.plate || '-';
+
+          let gColli = 0, gPInt = 0, gPosti = 0;
+          gRows.forEach((r) => {
+            gColli += Number(r.colli) || 0;
+            gPInt += Number(r.pInt) || 0;
+            gPosti += formatPosti(r.colli, r.pInt);
+          });
+
+          const barText = `GIRO: ${escapeHtml(gName)} &nbsp;|&nbsp; Autista: ${escapeHtml(gDrv)} &nbsp;|&nbsp; Mezzo: ${escapeHtml(gVeh)} &nbsp;|&nbsp; Targa: ${escapeHtml(gPlt)}`;
+          const subText = `${gColli} colli • ${gPInt} P.Int. • ${gPosti} posti`;
+
+          loadHtml += `
+            <div class="group-block">
+              <div class="group-bar"><span>${barText}</span><span>Subtotale: ${subText}</span></div>
+              ${renderLoadingTableHtml(gRows, seqMode, true)}
+            </div>`;
+
+          bordHtml += `
+            <div class="group-block">
+              <div class="group-bar"><span>${barText}</span><span>${gRows.length} PV • Posti: a mano</span></div>
+              ${renderBordereauTableHtml(gRows)}
+            </div>`;
+        });
+        document.getElementById('loadDocContent').innerHTML = loadHtml || '<div class="text-xs text-slate-500">Nessuna consegna.</div>';
+        document.getElementById('bordDocContent').innerHTML = bordHtml || '<div class="text-xs text-slate-500">Nessuna consegna.</div>';
+      }
+
+      const allDayRows = getDayRows();
+      let dColli = 0, dPInt = 0, dPosti = 0;
+      const carrierStats = {};
+      allDayRows.forEach((r) => {
+        const c = Number(r.colli) || 0;
+        const pInt = Number(r.pInt) || 0;
+        const p = formatPosti(c, pInt);
+        dColli += c; dPInt += pInt; dPosti += p;
+        const k = r.carrier || 'Non spec.';
+        if (!carrierStats[k]) carrierStats[k] = { rows: 0, colli: 0, pInt: 0, posti: 0 };
+        carrierStats[k].rows++; carrierStats[k].colli += c; carrierStats[k].pInt += pInt; carrierStats[k].posti += p;
+      });
+
+      document.getElementById('sumDocTitle').textContent = `Chiusura Giornata — Data ${d} (${defaultWin.labelCode})`;
+      document.getElementById('sumDocMeta').textContent = `Giri attivi: ${getGroupedRowsOrdered(allDayRows).length} • Consegne totali: ${allDayRows.length}`;
+      document.getElementById('sumDocTotals').textContent = `Colli: ${dColli} | P.Int.: ${dPInt} | Posti: ${dPosti}`;
+
+      const carrierTable = `
+        <div class="group-block">
+          <div class="group-bar"><span>RIEPILOGO PER VETTORE</span></div>
+          <table class="print-table w-full border-collapse text-xs">
+            <thead><tr><th class="text-left">Vettore</th><th class="text-center">Consegne</th><th class="text-center">Colli</th><th class="text-center">P.Int.</th><th class="text-center">Posti</th></tr></thead>
+            <tbody>
+              ${Object.entries(carrierStats).map(([k, s]) => `
+                <tr><td><b>${escapeHtml(k)}</b></td><td class="text-center">${s.rows}</td><td class="text-center">${s.colli}</td><td class="text-center">${s.pInt}</td><td class="text-center font-black">${s.posti}</td></tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>`;
+
+      const giroSummaryRows = getGroupedRowsOrdered(allDayRows).map(([gName, gRows]) => {
+        const gObj = db.giri.find((g) => g.name === gName) || {};
+        const t = db.trips[getTripKey(gName)] || {};
+        let gc = 0, gp = 0, gpo = 0;
+        gRows.forEach((r) => { gc += Number(r.colli) || 0; gp += Number(r.pInt) || 0; gpo += formatPosti(r.colli, r.pInt); });
+        return `<tr>
+          <td><b>${escapeHtml(gName)}</b></td>
+          <td>${escapeHtml(t.driver || gObj.driver || '-')}</td>
+          <td>${escapeHtml(t.vehicle || gObj.vehicle || '-')}</td>
+          <td>${escapeHtml(t.plate || '-')}</td>
+          <td class="text-center">${gRows.length}</td>
+          <td class="text-center">${gc}</td>
+          <td class="text-center">${gp}</td>
+          <td class="text-center font-black">${gpo}</td>
+        </tr>`;
+      }).join('');
+
+      const giroTable = `
+        <div class="group-block">
+          <div class="group-bar"><span>RIEPILOGO PER GIRO</span></div>
+          <table class="print-table w-full border-collapse text-xs">
+            <thead><tr><th class="text-left">Giro</th><th class="text-left">Autista</th><th class="text-left">Mezzo</th><th class="text-left">Targa</th><th class="text-center">PV</th><th class="text-center">Colli</th><th class="text-center">P.Int.</th><th class="text-center">Posti</th></tr></thead>
+            <tbody>${giroSummaryRows}</tbody>
+          </table>
+        </div>`;
+
+      document.getElementById('sumDocContent').innerHTML = carrierTable + giroTable;
+    }
+
+    function printDocument(mode) {
+      if (mode !== 'guide') renderDailyView();
+      const pb = document.getElementById('pageBreakGroupsCheckbox').checked;
+      document.body.classList.toggle('page-break-groups', pb && (mode === 'loading' || mode === 'bordereau'));
+      document.body.classList.remove('mode-daily', 'mode-loading', 'mode-bordereau', 'mode-summary', 'mode-guide');
+      document.body.classList.add('mode-' + mode);
+      window.print();
+      setTimeout(() => {
+        document.body.classList.remove('mode-daily', 'mode-loading', 'mode-bordereau', 'mode-summary', 'mode-guide', 'page-break-groups');
+        document.body.classList.add('mode-daily');
+      }, 300);
+    }
+
+    function copyWhatsAppSummary() {
+      const rows = getFilteredDailyRows();
+      if (!rows.length) { showToast('Nessuna riga da copiare.', true); return; }
+      const giroSel = document.getElementById('filterGiroSelect').value;
+      const d = currentDate.split('-').reverse().join('/');
+      const defaultWin = resolveDeliveryWindow(currentDate, 'AUTO');
+      let txt = `*PROGRAMMAZIONE CONSEGNE ${d}* (${defaultWin.labelCode})\n`;
+      if (giroSel !== 'ALL') txt += `Giro: *${giroSel}*\n`;
+      let totPosti = 0;
+      rows.forEach((r, i) => {
+        const p = formatPosti(r.colli, r.pInt);
+        const win = resolveDeliveryWindow(currentDate, r.deliverySchema);
+        totPosti += p;
+        txt += `${i + 1}. *${r.name}* (${r.city} ${r.prov}) — ${p} posti [${win.shortText}]`;
+        if (r.invoices) txt += ` [Fatt/DDT: ${r.invoices}]`;
+        if (r.note) txt += `\n   Note: ${r.note}`;
+        txt += `\n`;
+      });
+      txt += `\n*TOTALE POSTI A TERRA: ${totPosti}*`;
+      navigator.clipboard.writeText(txt).then(() => showToast('Riepilogo WhatsApp copiato!'));
+    }
+
+    function exportDailySnapshotHtml() {
+      const rows = getFilteredDailyRows();
+      if (!rows.length) { showToast('Nessuna riga da esportare.', true); return; }
+      const giroSel = document.getElementById('filterGiroSelect').value;
+      const d = currentDate.split('-').reverse().join('/');
+      const defaultWin = resolveDeliveryWindow(currentDate, 'AUTO');
+      const labelGiro = giroSel === 'ALL' ? 'Tutti i Giri' : giroSel;
+      const tripInfo = giroSel !== 'ALL' ? (db.trips[getTripKey(giroSel)] || {}) : {};
+
+      let totColli = 0, totPInt = 0, totPosti = 0;
+      const rowsHtml = rows.map((r, i) => {
+        const c = Number(r.colli) || 0;
+        const pInt = Number(r.pInt) || 0;
+        const p = formatPosti(c, pInt);
+        const win = resolveDeliveryWindow(currentDate, r.deliverySchema);
+        totColli += c;
+        totPInt += pInt;
+        totPosti += p;
+        const mapsUrl = buildMapsUrl(r.address, r.city, r.prov);
+        return `<tr>
+          <td class="num">${i + 1}</td>
+          <td>
+            <div class="name">${escapeHtml(r.name)} <span class="code">(${escapeHtml(r.code)})</span></div>
+            ${r.note ? `<div class="note">${escapeHtml(r.note)}</div>` : ''}
+          </td>
+          <td>
+            <div>${escapeHtml(r.city)} (${escapeHtml(r.prov)})</div>
+            ${r.address ? `<div class="addr">${escapeHtml(r.address)}</div>` : ''}
+          </td>
+          <td class="win">${escapeHtml(win.shortText)}</td>
+          <td class="inv">${escapeHtml(r.invoices || '-')}</td>
+          <td class="posti">${p}</td>
+          <td class="maps">${mapsUrl ? `<a href="${mapsUrl}" target="_blank" rel="noopener">Maps</a>` : '-'}</td>
+        </tr>`;
+      }).join('');
+
+      const html = `<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">
+<title>Consegne ${d} - ${escapeHtml(labelGiro)}</title>
+<style>
+  :root { color-scheme: light only; }
+  html, body { background:#ffffff !important; color:#0f172a !important; font-family:Arial,Helvetica,sans-serif; margin:0; padding:12px; -webkit-text-size-adjust:100%; }
+  .head { border-bottom:2px solid #0f172a; padding-bottom:8px; margin-bottom:10px; }
+  h2 { margin:0 0 4px; font-size:16px; color:#0f172a !important; }
+  .meta { font-size:12px; color:#334155 !important; }
+  .wrap { overflow-x:auto; border:1px solid #cbd5e1; border-radius:6px; background:#ffffff !important; }
+  table { width:100%; border-collapse:collapse; font-size:12px; background:#ffffff !important; }
+  th { background:#0f172a !important; color:#ffffff !important; padding:7px 6px; text-align:left; font-size:11px; white-space:nowrap; }
+  td { padding:7px 6px; border-bottom:1px solid #cbd5e1; vertical-align:top; color:#0f172a !important; background:#ffffff !important; }
+  .num { text-align:center; font-weight:700; width:34px; }
+  .name { font-weight:700; color:#0f172a !important; }
+  .code { font-weight:400; color:#475569 !important; font-size:11px; }
+  .addr { font-size:10px; color:#475569 !important; margin-top:2px; }
+  .win { font-size:11px; font-weight:700; color:#0f172a !important; white-space:nowrap; }
+  .inv { font-size:11px; color:#0f172a !important; white-space:nowrap; }
+  .note { color:#b91c1c !important; font-size:11px; font-weight:700; margin-top:2px; }
+  .posti { text-align:center; font-weight:900; background:#fef3c7 !important; color:#451a03 !important; width:56px; }
+  .maps { text-align:center; width:64px; }
+  .maps a { display:inline-block; background:#0284c7 !important; color:#ffffff !important; text-decoration:none; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:700; }
+  .foot { font-size:10px; color:#64748b !important; margin-top:8px; }
+</style></head><body>
+  <div class="head">
+    <h2>CE.DI. Salerno — ${d} (${escapeHtml(labelGiro)}) • ${escapeHtml(defaultWin.labelCode)}</h2>
+    <div class="meta"><b>${rows.length}</b> consegne • <b>${totColli}</b> colli • <b>${totPInt}</b> P.Int. • <b>${totPosti}</b> posti
+      ${(tripInfo.driver || tripInfo.vehicle || tripInfo.plate) ? `<br>Autista: <b>${escapeHtml(tripInfo.driver || '-')}</b> • Mezzo: <b>${escapeHtml(tripInfo.vehicle || '-')}</b> • Targa: <b>${escapeHtml(tripInfo.plate || '-')}</b>` : ''}
+    </div>
+  </div>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>#</th><th>Cliente / Note</th><th>Destinazione</th><th>Carico→Scarico</th><th>Fatt/DDT</th><th>Posti</th><th>Maps</th></tr></thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  </div>
+  <div class="foot">Snapshot di sola lettura — Sviluppato da Filippo La Monica</div>
+</body></html>`;
+
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+      a.download = `Consegne_${currentDate}_${labelGiro.replace(/\s+/g, '_')}.html`;
+      a.click();
+      showToast('Snapshot HTML generato (tema chiaro forzato).');
+    }
+
+    function exportDailyCsv() {
+      const rows = getFilteredDailyRows();
+      if (!rows.length) { showToast('Nessuna riga da esportare.', true); return; }
+      const header = ['Seq', 'Data_Carico', 'Data_Scarico', 'Schema', 'Codice', 'Ragione Sociale', 'Localita', 'PR', 'Fatture_DDT', 'Colli', 'P.Int.', 'Posti', 'Vettore', 'Giro', 'Note'];
+      const lines = [header.join(';')];
+      rows.forEach((r, i) => {
+        const win = resolveDeliveryWindow(currentDate, r.deliverySchema);
+        lines.push([i + 1, currentDate, win.unloadIso, win.labelCode, r.code, r.name, r.city, r.prov, r.invoices || '', r.colli, r.pInt, formatPosti(r.colli, r.pInt), r.carrier, r.giro, r.note]
+          .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';'));
+      });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `Programmazione_${currentDate}.csv`;
+      a.click();
+    }
+
+    function exportClientsCsv() {
+      const header = ['Codice', 'Vettore', 'Ragione Sociale', 'Localita', 'Indirizzo', 'PR', 'Pagamento', 'Trasporto', 'Email', 'Telefono', 'Note', 'Giro'];
+      const lines = [header.join(';')];
+      db.clients.forEach((c) => {
+        lines.push([c.code, c.carrier, c.name, c.city, c.address, c.prov, c.payment, c.transport, c.email, c.phone, c.notes, c.giro]
+          .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';'));
+      });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `Database_Clienti_CEDI_Salerno.csv`;
+      a.click();
+    }
+
+    function renderClientsTable() {
+      const q = document.getElementById('clientSearchInput').value.trim().toLowerCase();
+      const cf = document.getElementById('clientCarrierFilter').value;
+      const filtered = db.clients.filter((c) => {
+        if (cf !== 'ALL' && c.carrier !== cf) return false;
+        if (!q) return true;
+        return [c.code, c.name, c.city, c.address, c.prov, c.giro, c.notes].some((x) => String(x || '').toLowerCase().includes(q));
+      });
+      document.getElementById('clientsTableBody').innerHTML = filtered.length ? filtered.map((c) => {
+        const mapsUrl = buildMapsUrl(c.address, c.city, c.prov);
+        return `<tr class="border-b border-slate-200 hover:bg-slate-50">
+          <td class="px-2 py-1.5 font-mono font-bold">${escapeHtml(c.code)}</td>
+          <td class="px-2 py-1.5 font-bold">${escapeHtml(c.name)}</td>
+          <td class="px-2 py-1.5"><div>${escapeHtml(c.city)}</div><div class="text-[10px] text-slate-500">${escapeHtml(c.address)}</div></td>
+          <td class="px-2 py-1.5 text-center font-bold">${escapeHtml(c.prov)}</td>
+          <td class="px-2 py-1.5">${escapeHtml(c.carrier || '-')}</td>
+          <td class="px-2 py-1.5">${escapeHtml(c.giro || '-')}</td>
+          <td class="px-2 py-1.5 text-[10px]"><div>${escapeHtml(c.payment || '-')}</div><div class="text-slate-500">${escapeHtml(c.transport || '')}</div></td>
+          <td class="px-2 py-1.5 text-[10px]"><div>${escapeHtml(c.phone || '')}</div><div class="text-slate-500">${escapeHtml(c.email || '')}</div></td>
+          <td class="px-2 py-1.5 text-[10px]">${escapeHtml(c.notes || '')}</td>
+          <td class="px-2 py-1.5 text-center">${mapsUrl ? `<a href="${mapsUrl}" target="_blank" class="bg-sky-100 text-sky-900 font-bold text-[10px] px-2 py-1 rounded">Maps</a>` : '-'}</td>
+          <td class="px-2 py-1.5 text-center whitespace-nowrap">
+            <button type="button" onclick="openClientModal('${escapeHtml(c.code)}')" class="text-sky-700 font-bold mr-2 cursor-pointer">Mod.</button>
+            <button type="button" onclick="deleteClient('${escapeHtml(c.code)}')" class="text-red-600 font-bold cursor-pointer">✕</button>
+          </td>
+        </tr>`;
+      }).join('') : `<tr><td colspan="11" class="text-center py-6 text-slate-500">Nessun cliente trovato.</td></tr>`;
+    }
+
+    function openClientModal(code) {
+      editingClientCode = code || null;
+      const c = code ? db.clients.find((x) => x.code === code) : null;
+      document.getElementById('clientModalTitle').textContent = c ? 'Modifica Cliente ' + c.code : 'Nuovo Cliente';
+      ['Code','Name','City','Address','Prov','Carrier','Giro','Day','Payment','Transport','TailLift','Phone','Email','Hours','Notes'].forEach((k) => {
+        const el = document.getElementById('mc' + k);
+        const prop = k.charAt(0).toLowerCase() + k.slice(1);
+        el.value = c ? (c[prop] || '') : '';
+      });
+      document.getElementById('clientModal').classList.remove('hidden');
+    }
+
+    function closeClientModal() { document.getElementById('clientModal').classList.add('hidden'); }
+
+    function saveClientFromModal() {
+      const code = document.getElementById('mcCode').value.trim();
+      const name = document.getElementById('mcName').value.trim();
+      if (!code || !name) { showToast('Codice e Ragione Sociale sono obbligatori.', true); return; }
+      const obj = {
+        code, name,
+        city: document.getElementById('mcCity').value.trim(),
+        address: document.getElementById('mcAddress').value.trim(),
+        prov: document.getElementById('mcProv').value.trim().toUpperCase(),
+        carrier: document.getElementById('mcCarrier').value,
+        giro: document.getElementById('mcGiro').value,
+        day: document.getElementById('mcDay').value.trim(),
+        payment: document.getElementById('mcPayment').value.trim(),
+        transport: document.getElementById('mcTransport').value.trim(),
+        tailLift: document.getElementById('mcTailLift').value,
+        phone: document.getElementById('mcPhone').value.trim(),
+        email: document.getElementById('mcEmail').value.trim(),
+        hours: document.getElementById('mcHours').value.trim(),
+        notes: document.getElementById('mcNotes').value.trim()
+      };
+      const idx = db.clients.findIndex((c) => c.code === (editingClientCode || code));
+      if (idx >= 0) db.clients[idx] = obj;
+      else db.clients.push(obj);
+      const synced = syncClientsIntoDays(code);
+      saveDb(); populateDropdowns(); renderClientsTable(); closeClientModal();
+      showToast(`Cliente salvato: ${code}${synced ? ` (aggiornate ${synced} righe in programmazione)` : ''}`);
+    }
+
+    function deleteClient(code) {
+      db.clients = db.clients.filter((c) => c.code !== code);
+      saveDb(); populateDropdowns(); renderClientsTable();
+    }
+
+    function renderDeliverySchemas() {
+      document.getElementById('deliverySchemasBody').innerHTML = db.deliverySchemas.map((s, i) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-2.5 py-1.5 font-black text-slate-900">${escapeHtml(s.code)}</td>
+          <td class="px-2.5 py-1.5 text-center font-mono">+${Number(s.days) || 0}g</td>
+          <td class="px-2.5 py-1.5 text-slate-600">${escapeHtml(s.desc || '')}</td>
+          <td class="px-2.5 py-1.5 text-center">
+            <button type="button" onclick="deleteDeliverySchema(${i})" class="text-red-600 font-bold cursor-pointer">✕</button>
+          </td>
+        </tr>`).join('');
+
+      const schemaOptions = db.deliverySchemas
+        .map((s) => `<option value="${escapeHtml(s.code)}">${escapeHtml(s.code)} (+${Number(s.days) || 0}g)</option>`)
+        .join('');
+
+      document.getElementById('weekdayRulesGrid').innerHTML = WEEKDAY_ORDER.map((dow) => {
+        const current = (db.weekdaySchemaRules && db.weekdaySchemaRules[dow]) || 'A×B';
+        return `
+          <div class="border border-slate-200 rounded p-2 bg-slate-50">
+            <div class="text-[10px] font-black uppercase text-slate-700 mb-1">${DAY_NAMES_SHORT[dow]}</div>
+            <select onchange="updateWeekdayRule(${dow}, this.value)" class="w-full border border-slate-300 rounded px-1.5 py-1 text-xs bg-white font-bold">
+              ${schemaOptions.replace(`value="${escapeHtml(current)}"`, `value="${escapeHtml(current)}" selected`)}
+            </select>
+          </div>`;
+      }).join('');
+    }
+
+    function addDeliverySchema() {
+      const code = document.getElementById('newSchemaCode').value.trim().toUpperCase();
+      const days = Number(document.getElementById('newSchemaDays').value);
+      const desc = document.getElementById('newSchemaDesc').value.trim();
+      if (!code || Number.isNaN(days) || days < 0) {
+        showToast('Inserisci codice schema (es. A×E) e giorni >= 0.', true);
+        return;
+      }
+      const idx = db.deliverySchemas.findIndex((s) => s.code.toUpperCase() === code);
+      const entry = { code, days, desc: desc || `+${days} giorni` };
+      if (idx >= 0) db.deliverySchemas[idx] = entry;
+      else db.deliverySchemas.push(entry);
+      document.getElementById('newSchemaCode').value = '';
+      document.getElementById('newSchemaDays').value = '';
+      document.getElementById('newSchemaDesc').value = '';
+      saveDb(); populateDropdowns(); renderDeliverySchemas();
+      showToast(`Schema ${code} salvato.`);
+    }
+
+    function deleteDeliverySchema(index) {
+      if (db.deliverySchemas.length <= 1) {
+        showToast('Deve restare almeno uno schema di consegna.', true);
+        return;
+      }
+      db.deliverySchemas.splice(index, 1);
+      saveDb(); populateDropdowns(); renderDeliverySchemas();
+    }
+
+    function updateWeekdayRule(dow, code) {
+      db.weekdaySchemaRules[dow] = code;
+      saveDb();
+      showToast(`Regola ${DAY_NAMES_SHORT[dow]} impostata su ${code}.`);
+    }
+
+    function renderCarriersAndGiri() {
+      document.getElementById('carriersList').innerHTML = db.carriers.map((c, i) => `
+        <li class="py-2 flex items-center justify-between gap-2">
+          <div><div class="font-bold">${escapeHtml(c.name)}</div><div class="text-[11px] text-slate-500">${escapeHtml(c.note || '')}</div></div>
+          <button type="button" onclick="db.carriers.splice(${i},1);saveDb();populateDropdowns();renderCarriersAndGiri()" class="text-red-600 font-bold cursor-pointer">✕</button>
+        </li>`).join('');
+      document.getElementById('giriList').innerHTML = db.giri.map((g, i) => `
+        <li class="py-2 flex items-center justify-between gap-2">
+          <div><div class="font-bold">${escapeHtml(g.name)}</div><div class="text-[11px] text-slate-500">${[g.driver, g.vehicle].filter(Boolean).join(' • ')}</div></div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="renameGiro(${i})" class="text-sky-700 font-bold cursor-pointer">Rinomina</button>
+            <button type="button" onclick="db.giri.splice(${i},1);saveDb();populateDropdowns();renderCarriersAndGiri()" class="text-red-600 font-bold cursor-pointer">✕</button>
+          </div>
+        </li>`).join('');
+      renderDeliverySchemas();
+    }
+
+    function renameGiro(index) {
+      const g = db.giri[index];
+      if (!g) return;
+      const oldName = g.name;
+      const nextName = prompt('Nuovo nome per il giro:', oldName);
+      if (!nextName) return;
+      const trimmed = nextName.trim();
+      if (!trimmed || trimmed === oldName) return;
+      g.name = trimmed;
+      db.clients.forEach((c) => { if (c.giro === oldName) c.giro = trimmed; });
+      Object.values(db.days || {}).forEach((rows) => {
+        (rows || []).forEach((r) => { if (r.giro === oldName) r.giro = trimmed; });
+      });
+      const newTrips = {};
+      Object.entries(db.trips || {}).forEach(([k, v]) => {
+        const suffix = '__' + oldName;
+        if (k.endsWith(suffix)) {
+          newTrips[k.slice(0, -suffix.length) + '__' + trimmed] = v;
+        } else {
+          newTrips[k] = v;
+        }
+      });
+      db.trips = newTrips;
+      saveDb(); populateDropdowns(); renderCarriersAndGiri();
+      showToast(`Giro rinominato in "${trimmed}".`);
+    }
+
+    function addCarrier() {
+      const name = document.getElementById('newCarrierName').value.trim().toUpperCase();
+      if (!name) return;
+      db.carriers.push({ name, note: document.getElementById('newCarrierNote').value.trim() });
+      document.getElementById('newCarrierName').value = '';
+      document.getElementById('newCarrierNote').value = '';
+      saveDb(); populateDropdowns(); renderCarriersAndGiri();
+    }
+
+    function addGiro() {
+      const name = document.getElementById('newGiroName').value.trim();
+      if (!name) return;
+      db.giri.push({ name, driver: document.getElementById('newGiroDriver').value.trim(), vehicle: document.getElementById('newGiroVehicle').value.trim() });
+      document.getElementById('newGiroName').value = '';
+      document.getElementById('newGiroDriver').value = '';
+      document.getElementById('newGiroVehicle').value = '';
+      saveDb(); populateDropdowns(); renderCarriersAndGiri();
+    }
+
+    function addGiriBatch() {
+      const prefix = (document.getElementById('batchGiroPrefix').value || 'Giro').trim();
+      const start = Number(document.getElementById('batchGiroStart').value) || 0;
+      const end = Number(document.getElementById('batchGiroEnd').value) || 0;
+      if (start <= 0 || end < start || (end - start) > 100) {
+        showToast('Inserisci un intervallo valido (max 100 giri).', true);
+        return;
+      }
+      let added = 0;
+      for (let n = start; n <= end; n++) {
+        const name = `${prefix} ${n}`;
+        if (!db.giri.some((g) => g.name.toLowerCase() === name.toLowerCase())) {
+          db.giri.push({ name, driver: '', vehicle: '' });
+          added++;
+        }
+      }
+      saveDb(); populateDropdowns(); renderCarriersAndGiri();
+      showToast(`Creati ${added} nuovi giri.`);
+    }
+
+    function detectHeaderMap(parts) {
+      const norm = parts.map((p) => p.toLowerCase().replace(/[^a-z0-9]/g, ''));
+      const map = {};
+      norm.forEach((h, i) => {
+        if (h === 'codice' || h === 'cod') map.code = i;
+        else if (h === 'vettore') map.carrier = i;
+        else if (h.includes('ragione') || h === 'cliente' || h === 'nome') map.name = i;
+        else if (h.includes('local') || h.includes('destin') || h === 'citta' || h === 'comune') map.city = i;
+        else if (h.includes('indir')) map.address = i;
+        else if (h === 'pr' || h === 'prov' || h === 'provincia') map.prov = i;
+        else if (h.includes('pagam')) map.payment = i;
+        else if (h.includes('trasp')) map.transport = i;
+        else if (h.includes('email') || h === 'mail') map.email = i;
+        else if (h.includes('tel')) map.phone = i;
+        else if (h.includes('note')) map.notes = i;
+        else if (h === 'giro') map.giro = i;
+      });
+      return map.code !== undefined ? map : null;
+    }
+
+    function runBulkImport() {
+      const raw = document.getElementById('bulkImportText').value.trim();
+      if (!raw) { showToast('Incolla prima le righe da importare.', true); return; }
+      const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      let added = 0, updated = 0, headerMap = null;
+      lines.forEach((line, idxLine) => {
+        const sep = line.includes('\t') ? '\t' : ';';
+        const parts = line.split(sep).map((p) => p.replace(/^"|"$/g, '').trim());
+        const code = parts[0];
+        if (!code) return;
+        if (idxLine === 0 && code.toLowerCase().startsWith('cod')) {
+          headerMap = detectHeaderMap(parts);
+          return;
+        }
+        const pick = (key, fallbackIdx) => headerMap && headerMap[key] !== undefined ? (parts[headerMap[key]] || '') : (parts[fallbackIdx] || '');
+        const resolvedCode = headerMap ? pick('code', 0) : code;
+        if (!resolvedCode) return;
+        const obj = {
+          code: resolvedCode,
+          carrier: pick('carrier', 1),
+          name: pick('name', 2) || resolvedCode,
+          city: pick('city', 3),
+          address: pick('address', 4),
+          prov: pick('prov', 5).toUpperCase(),
+          payment: pick('payment', 6),
+          transport: pick('transport', 7),
+          email: pick('email', 8),
+          phone: pick('phone', 9),
+          notes: pick('notes', 10),
+          giro: pick('giro', 11)
+        };
+        const idx = db.clients.findIndex((c) => c.code === resolvedCode);
+        if (idx >= 0) { db.clients[idx] = Object.assign(db.clients[idx], obj); updated++; }
+        else { db.clients.push(obj); added++; }
+      });
+      const synced = syncClientsIntoDays();
+      saveDb(); populateDropdowns();
+      showToast(`Importazione completata: ${added} aggiunti, ${updated} aggiornati (${synced} righe in programmazione sincronizzate).`);
+    }
+
+    function downloadFullBackup() {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));
+      a.download = `Backup_Consegne_CEDI_Salerno_${getTodayIso()}.json`;
+      a.click();
+      showToast('Backup JSON scaricato.');
+    }
+
+    function restoreFullBackup(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          db = Object.assign(createDefaultData(), JSON.parse(reader.result));
+          if (!Array.isArray(db.deliverySchemas) || !db.deliverySchemas.length) {
+            db.deliverySchemas = createDefaultSchemas();
+          }
+          db.weekdaySchemaRules = Object.assign(createDefaultWeekdayRules(), db.weekdaySchemaRules || {});
+          saveDb(); populateDropdowns(); renderDailyView();
+          showToast('Backup ripristinato correttamente!');
+        } catch (_) {
+          showToast('File di backup non valido.', true);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    populateDropdowns();
+    saveDb();
+    renderDailyView();
+  </script>
+</body>
+</html>
