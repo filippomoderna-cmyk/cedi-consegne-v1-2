@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="it">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -131,11 +132,14 @@
           Import / Backup
         </button>
         <button type="button" onclick="switchTab('guide')" id="tab-guide" class="tab-btn text-xs font-semibold px-3 py-1.5 rounded border border-amber-400 bg-amber-500 text-slate-950 hover:bg-amber-400 cursor-pointer">
+         
           Guida PDF
         </button>
       </div>
     </div>
   </header>
+  <span id="cloudStatusBadge" class="text-[11px] font-bold px-2 py-1 rounded bg-slate-800 border border-slate-600 text-slate-300">Cloud: avvio...</span>
+        <button type="button" onclick="forceCloudSync()" class="text-xs font-bold px-2.5 py-1.5 rounded border border-emerald-400 bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">Sync ora</button>
 
   <main class="max-w-[1640px] mx-auto p-3 lg:p-4 space-y-3">
 
@@ -1900,6 +1904,125 @@
     populateDropdowns();
     saveDb();
     renderDailyView();
+  </script>
+  <script>
+    const SUPABASE_URL = 'https://isdvbahjpofujbimdvzy.supabase.co';
+    const SUPABASE_KEY = 'INCOLLA_QUI_LA_TUA_PUBLISHABLE_KEY';
+    const CLOUD_ROW_ID = 'main';
+    const CLOUD_DEBOUNCE_MS = 1200;
+
+    let _sbClient = null, _cloudPushTimer = null, _isApplyingCloud = false, _lastCloudUpdatedAt = null;
+
+    function setCloudStatus(text, tone = 'neutral') {
+      const el = document.getElementById('cloudStatusBadge');
+      if (!el) return;
+      const map = {
+        neutral: 'bg-slate-800 border-slate-600 text-slate-300',
+        ok: 'bg-emerald-950 border-emerald-500 text-emerald-200',
+        sync: 'bg-sky-950 border-sky-400 text-sky-200',
+        err: 'bg-rose-950 border-rose-500 text-rose-200'
+      };
+      el.className = 'text-[11px] font-bold px-2 py-1 rounded border ' + (map[tone] || map.neutral);
+      el.textContent = text;
+    }
+
+    function collectLocalStorageDump() {
+      const dump = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && !k.startsWith('sb-')) dump[k] = localStorage.getItem(k);
+      }
+      return dump;
+    }
+
+    function applyCloudPayload(payload) {
+      if (!payload || typeof payload !== 'object') return false;
+      const entries = Object.entries(payload);
+      if (!entries.length) return false;
+      _isApplyingCloud = true;
+      try {
+        entries.forEach(([k, v]) => { if (typeof v === 'string') localStorage.setItem(k, v); });
+      } finally {
+        _isApplyingCloud = false;
+      }
+      return true;
+    }
+
+    async function pushDbToCloud(manual = false) {
+      if (!_sbClient) return;
+      const dump = collectLocalStorageDump();
+      if (!Object.keys(dump).length) {
+        if (manual) setCloudStatus('Cloud: nulla da inviare', 'neutral');
+        return;
+      }
+      setCloudStatus('Cloud: invio...', 'sync');
+      const nowIso = new Date().toISOString();
+      const { error } = await _sbClient.from('cedi_state').upsert({ id: CLOUD_ROW_ID, payload: dump, updated_at: nowIso }, { onConflict: 'id' });
+      if (error) { console.error(error); setCloudStatus('Cloud: errore push', 'err'); return; }
+      _lastCloudUpdatedAt = nowIso;
+      setCloudStatus('Cloud: sincronizzato', 'ok');
+    }
+
+    async function pullDbFromCloud(reloadIfChanged = true) {
+      if (!_sbClient) return;
+      setCloudStatus('Cloud: lettura...', 'sync');
+      const { data, error } = await _sbClient.from('cedi_state').select('payload, updated_at').eq('id', CLOUD_ROW_ID).maybeSingle();
+      if (error) { console.error(error); setCloudStatus('Cloud: errore lettura', 'err'); return; }
+      const hasCloud = data && data.payload && Object.keys(data.payload).length > 0;
+      const hasLocal = Object.keys(collectLocalStorageDump()).length > 0;
+      if (hasCloud) {
+        const changed = applyCloudPayload(data.payload);
+        _lastCloudUpdatedAt = data.updated_at;
+        setCloudStatus('Cloud: sincronizzato', 'ok');
+        if (changed && reloadIfChanged && !sessionStorage.getItem('cedi_cloud_pulled_once')) {
+          sessionStorage.setItem('cedi_cloud_pulled_once', '1');
+          location.reload();
+        }
+      } else if (hasLocal) {
+        await pushDbToCloud(false);
+      } else {
+        setCloudStatus('Cloud: vuoto', 'neutral');
+      }
+    }
+
+    function scheduleCloudPush() {
+      if (!_sbClient || _isApplyingCloud) return;
+      clearTimeout(_cloudPushTimer);
+      setCloudStatus('Cloud: in attesa...', 'sync');
+      _cloudPushTimer = setTimeout(() => pushDbToCloud(false), CLOUD_DEBOUNCE_MS);
+    }
+
+    async function forceCloudSync() {
+      if (!_sbClient) { setCloudStatus('Cloud: chiave mancante', 'err'); return; }
+      await pushDbToCloud(true);
+    }
+
+    function initCloudSync() {
+      if (!window.supabase || !SUPABASE_URL || SUPABASE_KEY.includes('INCOLLA_QUI')) {
+        setCloudStatus('Cloud: non configurato', 'err');
+        return;
+      }
+      _sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      const origSetItem = localStorage.setItem.bind(localStorage);
+      localStorage.setItem = function(key, value) {
+        origSetItem(key, value);
+        if (!_isApplyingCloud && key && !key.startsWith('sb-')) scheduleCloudPush();
+      };
+      pullDbFromCloud(true);
+      _sbClient.channel('cedi-state-realtime')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'cedi_state', filter: `id=eq.${CLOUD_ROW_ID}` }, (evt) => {
+          const row = evt.new;
+          if (!row || !row.payload) return;
+          if (row.updated_at && row.updated_at === _lastCloudUpdatedAt) return;
+          if (applyCloudPayload(row.payload)) {
+            _lastCloudUpdatedAt = row.updated_at;
+            setCloudStatus('Cloud: aggiornato live', 'ok');
+            location.reload();
+          }
+        }).subscribe();
+    }
+
+    window.addEventListener('DOMContentLoaded', initCloudSync);
   </script>
 </body>
 </html>
