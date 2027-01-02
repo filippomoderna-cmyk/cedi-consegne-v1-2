@@ -100,7 +100,34 @@
         display: block !important;
       }
       body.mode-daily .screen-daily {
-        display: none !important;
+        display: block !important;
+        overflow: visible !important;
+        max-height: none !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+      body.mode-daily .screen-daily table {
+        display: table !important;
+        width: 100% !important;
+        table-layout: auto !important;
+      }
+      body.mode-daily .screen-daily thead {
+        display: table-header-group !important;
+      }
+      body.mode-daily .screen-daily tbody {
+        display: table-row-group !important;
+      }
+      body.mode-daily .screen-daily tr {
+        display: table-row !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      body.mode-daily .screen-daily th,
+      body.mode-daily .screen-daily td {
+        display: table-cell !important;
+      }
+      body.mode-daily #panel-daily {
+        display: block !important;
       }
       body.mode-loading #printLoadingDoc {
         display: block !important;
@@ -1714,11 +1741,17 @@
       document.body.classList.toggle('page-break-groups', pb && (mode === 'loading' || mode === 'bordereau'));
       document.body.classList.remove('mode-daily', 'mode-loading', 'mode-bordereau', 'mode-summary', 'mode-guide');
       document.body.classList.add('mode-' + mode);
-      window.print();
-      setTimeout(() => {
+      const finishPrint = () => {
         document.body.classList.remove('mode-daily', 'mode-loading', 'mode-bordereau', 'mode-summary', 'mode-guide', 'page-break-groups');
         document.body.classList.add('mode-daily');
-      }, 300);
+      };
+      window.addEventListener('afterprint', finishPrint, { once: true });
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          window.print();
+          setTimeout(finishPrint, 1200);
+        }, 80);
+      });
     }
 
 
