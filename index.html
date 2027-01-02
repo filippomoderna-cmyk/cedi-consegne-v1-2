@@ -182,8 +182,12 @@
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div class="flex flex-wrap items-end gap-2">
             <div>
-              <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Data Carico (A)</label>
+              <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Data Carico Da (A)</label>
               <input type="date" id="deliveryDateInput" onchange="changeDeliveryDate(this.value)" class="border border-slate-300 rounded px-2.5 py-1.5 text-xs font-bold bg-slate-50" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Data Carico A</label>
+              <input type="date" id="deliveryDateToInput" onchange="changeDeliveryDateTo(this.value)" class="border border-slate-300 rounded px-2.5 py-1.5 text-xs font-bold bg-slate-50" />
             </div>
             <div>
               <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Schema Standard</label>
@@ -795,6 +799,7 @@
 
     let db = loadDb();
     let currentDate = getTodayIso();
+    let currentDateTo = getTodayIso();
     let editingClientCode = null;
 
     function loadDb() {
@@ -949,7 +954,39 @@
     function changeDeliveryDate(newDate) {
       if (!newDate) return;
       currentDate = newDate;
+      if (currentDateTo && currentDateTo < currentDate) {
+        currentDateTo = currentDate;
+      }
       renderDailyView();
+    }
+
+    function changeDeliveryDateTo(newDateTo) {
+      currentDateTo = newDateTo || currentDate;
+      if (currentDateTo < currentDate) {
+        currentDateTo = currentDate;
+      }
+      renderDailyView();
+    }
+
+    function getActiveDatesInRange() {
+      const from = currentDate;
+      const to = (currentDateTo && currentDateTo >= currentDate) ? currentDateTo : currentDate;
+      if (from === to) return [from];
+      const allKeys = Object.keys(db.days || {}).sort();
+      const inRange = allKeys.filter((k) => k >= from && k <= to);
+      if (!inRange.includes(from)) inRange.unshift(from);
+      if (!inRange.includes(to)) inRange.push(to);
+      return [...new Set(inRange)].sort();
+    }
+
+    function getDateRangeRows() {
+      const dates = getActiveDatesInRange();
+      const out = [];
+      dates.forEach((d) => {
+        const rows = db.days[d] || [];
+        rows.forEach((r) => out.push({ ...r, _rowDate: d }));
+      });
+      return out;
     }
 
     function changeRoundingMode(mode) {
@@ -1028,8 +1065,9 @@
       renderDailyView();
     }
 
-    function deleteDeliveryRow(id) {
-      db.days[currentDate] = getDayRows().filter((r) => r.id !== id);
+    function deleteDeliveryRow(id, rowDate) {
+      const targetDate = rowDate || currentDate;
+      db.days[targetDate] = (db.days[targetDate] || []).filter((r) => r.id !== id);
       saveDb();
       renderDailyView();
     }
@@ -1069,16 +1107,20 @@
       window.open(url, '_blank');
     }
 
-    function updateRowField(id, field, value) {
-      const row = getDayRows().find((r) => r.id === id);
+    function updateRowField(id, field, value, rowDate) {
+      const targetDate = rowDate || currentDate;
+      const rows = db.days[targetDate] || [];
+      const row = rows.find((r) => r.id === id);
       if (!row) return;
       row[field] = (field === 'colli' || field === 'pInt') ? (Number(value) || 0) : value;
       saveDb();
       renderDailyView();
     }
 
-    function toggleDelivered(id, isDelivered) {
-      const row = getDayRows().find((r) => r.id === id);
+    function toggleDelivered(id, isDelivered, rowDate) {
+      const targetDate = rowDate || currentDate;
+      const rows = db.days[targetDate] || [];
+      const row = rows.find((r) => r.id === id);
       if (!row) return;
       row.delivered = Boolean(isDelivered);
       row.deliveredAt = isDelivered ? new Date().toISOString() : null;
@@ -1120,7 +1162,7 @@
       const delFilter = document.getElementById('filterDeliveredSelect')?.value || 'ALL';
       const seqMode = document.getElementById('sequenceModeSelect').value;
       const clientMap = new Map(db.clients.map((c) => [String(c.code).trim().toLowerCase(), c]));
-      const list = getDayRows()
+      const list = getDateRangeRows()
         .map((r, idx) => {
           const cl = clientMap.get(String(r.code || '').trim().toLowerCase());
           const merged = cl ? {
@@ -1265,7 +1307,10 @@
     }
 
     function renderDailyView() {
+      if (!currentDateTo) currentDateTo = currentDate;
+      if (currentDateTo < currentDate) currentDateTo = currentDate;
       document.getElementById('deliveryDateInput').value = currentDate;
+      document.getElementById('deliveryDateToInput').value = currentDateTo;
       document.getElementById('roundingModeSelect').value = db.roundingMode || 'ceil';
       const defaultWin = resolveDeliveryWindow(currentDate, 'AUTO');
       document.getElementById('daySchemaBadge').textContent = `${defaultWin.labelCode} (${defaultWin.dateText})`;
@@ -1293,7 +1338,8 @@
           const giroOpts = `<option value="">--</option>` + db.giri.map((g) => `<option value="${escapeHtml(g.name)}" ${g.name === r.giro ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('');
           const displaySeq = seqMode === 'load' ? `C${i + 1}` : `S${r.unloadSeq}`;
           const schemaVal = normalizeLegacySchemaCode(r.deliverySchema || 'AUTO');
-          const win = resolveDeliveryWindow(currentDate, schemaVal);
+          const rowDate = r._rowDate || currentDate;
+          const win = resolveDeliveryWindow(rowDate, schemaVal);
           const rowSchemaOpts = `<option value="AUTO" ${schemaVal === 'AUTO' ? 'selected' : ''}>Auto</option>` + db.deliverySchemas
             .map((s) => `<option value="${escapeHtml(s.code)}" ${s.code === schemaVal ? 'selected' : ''}>${escapeHtml(s.code)}</option>`)
             .join('');
@@ -1312,7 +1358,7 @@
               </td>
               <td class="px-2 py-1.5 font-mono font-bold align-top">${escapeHtml(r.code)}</td>
               <td class="px-2 py-1.5 align-top">
-                <div class="font-bold text-slate-900">${getBadgeHtml(r.badge)}${escapeHtml(r.name)}${delTag}</div>
+                <div class="font-bold text-slate-900">${getBadgeHtml(r.badge)}${escapeHtml(r.name)}${delTag}${(currentDateTo && currentDateTo !== currentDate) ? `<span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 ml-1">${escapeHtml(rowDate.split('-').reverse().join('/'))}</span>` : ''}</div>
                 ${r.note ? `<div class="text-[10px] text-rose-700 font-semibold mt-0.5">${escapeHtml(r.note)}</div>` : ''}
               </td>
               <td class="px-2 py-1.5 align-top">
@@ -1322,37 +1368,37 @@
               <td class="px-2 py-1.5 text-center font-bold align-top">${escapeHtml(r.prov)}</td>
               <td class="px-2 py-1.5 text-center align-top whitespace-nowrap">
                 <div class="text-[10px] font-bold text-slate-800">${escapeHtml(win.shortText)}</div>
-                <select onchange="updateRowField('${r.id}','deliverySchema',this.value)" class="no-print mt-0.5 border border-slate-300 rounded px-1 py-0.5 text-[10px] bg-white">${rowSchemaOpts}</select>
+                <select onchange="updateRowField('${r.id}','deliverySchema',this.value,'${rowDate}')" class="no-print mt-0.5 border border-slate-300 rounded px-1 py-0.5 text-[10px] bg-white">${rowSchemaOpts}</select>
               </td>
               <td class="px-2 py-1.5 text-center align-top">
-                <input type="text" value="${escapeHtml(r.invoices || '')}" onchange="updateRowField('${r.id}','invoices',this.value)" placeholder="N° fatt./DDT" class="no-print w-24 border border-slate-300 rounded px-1.5 py-0.5 text-[11px]" />
+                <input type="text" value="${escapeHtml(r.invoices || '')}" onchange="updateRowField('${r.id}','invoices',this.value,'${rowDate}')" placeholder="N° fatt./DDT" class="no-print w-24 border border-slate-300 rounded px-1.5 py-0.5 text-[11px]" />
                 <span class="print-doc print-daily">${escapeHtml(r.invoices || '-')}</span>
               </td>
               <td class="px-2 py-1.5 text-center align-top">
-                <input type="number" min="0" value="${r.colli || ''}" onchange="updateRowField('${r.id}','colli',this.value)" class="no-print w-14 text-center border border-slate-300 rounded px-1 py-0.5 text-xs" />
+                <input type="number" min="0" value="${r.colli || ''}" onchange="updateRowField('${r.id}','colli',this.value,'${rowDate}')" class="no-print w-14 text-center border border-slate-300 rounded px-1 py-0.5 text-xs" />
                 <span class="print-doc print-daily font-bold">${r.colli || 0}</span>
               </td>
               <td class="px-2 py-1.5 text-center align-top">
-                <input type="number" min="0" value="${r.pInt || ''}" onchange="updateRowField('${r.id}','pInt',this.value)" class="no-print w-12 text-center border border-slate-300 rounded px-1 py-0.5 text-xs" />
+                <input type="number" min="0" value="${r.pInt || ''}" onchange="updateRowField('${r.id}','pInt',this.value,'${rowDate}')" class="no-print w-12 text-center border border-slate-300 rounded px-1 py-0.5 text-xs" />
                 <span class="print-doc print-daily font-bold">${r.pInt || 0}</span>
               </td>
               <td class="px-2 py-1.5 text-center font-black bg-amber-50 text-amber-950 align-top">${posti}</td>
               <td class="px-2 py-1.5 align-top">
-                <select onchange="updateRowField('${r.id}','carrier',this.value)" class="no-print border border-slate-300 rounded px-1 py-0.5 text-[11px] bg-white max-w-[125px]">${carrierOpts}</select>
+                <select onchange="updateRowField('${r.id}','carrier',this.value,'${rowDate}')" class="no-print border border-slate-300 rounded px-1 py-0.5 text-[11px] bg-white max-w-[125px]">${carrierOpts}</select>
                 <span class="print-doc print-daily">${escapeHtml(r.carrier)}</span>
               </td>
               <td class="px-2 py-1.5 align-top">
-                <select onchange="updateRowField('${r.id}','giro',this.value)" class="no-print border border-slate-300 rounded px-1 py-0.5 text-[11px] bg-white max-w-[115px]">${giroOpts}</select>
+                <select onchange="updateRowField('${r.id}','giro',this.value,'${rowDate}')" class="no-print border border-slate-300 rounded px-1 py-0.5 text-[11px] bg-white max-w-[115px]">${giroOpts}</select>
                 <span class="print-doc print-daily">${escapeHtml(r.giro || '-')}</span>
               </td>
               <td class="no-print px-2 py-1.5 text-center align-top">
                 ${mapsUrl ? `<a href="${mapsUrl}" target="_blank" class="inline-block bg-sky-100 hover:bg-sky-200 text-sky-900 font-bold text-[10px] px-2 py-1 rounded">Maps</a>` : '-'}
               </td>
               <td class="no-print px-2 py-1.5 text-center align-top">
-                <button type="button" onclick="deleteDeliveryRow('${r.id}')" class="text-red-600 hover:text-red-800 font-bold text-[11px] cursor-pointer">✕</button>
+                <button type="button" onclick="deleteDeliveryRow('${r.id}','${rowDate}')" class="text-red-600 hover:text-red-800 font-bold text-[11px] cursor-pointer">✕</button>
               </td>
               <td class="no-print px-2 py-1.5 text-center align-top whitespace-nowrap">
-                <input type="checkbox" ${r.delivered ? 'checked' : ''} onchange="toggleDelivered('${r.id}', this.checked)" class="w-4 h-4 accent-emerald-600 cursor-pointer" title="Segna come consegnato" />
+                <input type="checkbox" ${r.delivered ? 'checked' : ''} onchange="toggleDelivered('${r.id}', this.checked, '${rowDate}')" class="w-4 h-4 accent-emerald-600 cursor-pointer" title="Segna come consegnato" />
               </td>
             </tr>
           `;
@@ -1382,7 +1428,9 @@
         tripCard.classList.add('hidden');
       }
 
-      const d = currentDate.split('-').reverse().join('/');
+      const dFrom = currentDate.split('-').reverse().join('/');
+      const dTo = (currentDateTo || currentDate).split('-').reverse().join('/');
+      const d = (currentDateTo && currentDateTo !== currentDate) ? `${dFrom} → ${dTo}` : dFrom;
       const labelGiro = giroSel === 'ALL' ? 'Tutti i Giri' : giroSel;
       const drv = giroSel !== 'ALL' ? document.getElementById('tripDriverInput').value : '';
       const veh = giroSel !== 'ALL' ? document.getElementById('tripVehicleInput').value : '';
@@ -1443,7 +1491,7 @@
         document.getElementById('bordDocContent').innerHTML = bordHtml || '<div class="text-xs text-slate-500">Nessuna consegna.</div>';
       }
 
-      const allDayRows = getDayRows();
+      const allDayRows = getDateRangeRows();
       let dColli = 0, dPInt = 0, dPosti = 0;
       const carrierStats = {};
       allDayRows.forEach((r) => {
