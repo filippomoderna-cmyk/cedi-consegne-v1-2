@@ -50,6 +50,22 @@
     tr.row-delivered td {
       color: #14532d;
     }
+    tr.dragging-row {
+      opacity: 0.45;
+    }
+    tr.drag-over-top {
+      box-shadow: inset 0 3px 0 #0284c7;
+    }
+    tr.drag-over-bottom {
+      box-shadow: inset 0 -3px 0 #0284c7;
+    }
+    .drag-handle {
+      cursor: grab;
+      user-select: none;
+    }
+    .drag-handle:active {
+      cursor: grabbing;
+    }
     .delivered-tag {
       display: inline-block;
       font-size: 9px;
@@ -1128,6 +1144,90 @@
       renderDailyView();
     }
 
+    let draggedRowMeta = null;
+
+    function hasActiveReorderFilters() {
+      const giro = document.getElementById('filterGiroSelect')?.value || 'ALL';
+      const carrier = document.getElementById('filterCarrierSelect')?.value || 'ALL';
+      const delivered = document.getElementById('filterDeliveredSelect')?.value || 'ALL';
+      const seq = document.getElementById('sequenceModeSelect')?.value || 'unload';
+      const multiDate = Boolean(currentDateTo && currentDateTo !== currentDate);
+      return giro !== 'ALL' || carrier !== 'ALL' || delivered !== 'ALL' || seq !== 'unload' || multiDate;
+    }
+
+    function clearRowDragIndicators() {
+      document.querySelectorAll('#dailyTableBody tr').forEach((tr) => {
+        tr.classList.remove('dragging-row', 'drag-over-top', 'drag-over-bottom');
+      });
+    }
+
+    function handleRowDragStart(event, id, rowDate) {
+      draggedRowMeta = { id, rowDate: rowDate || currentDate };
+      const tr = event.target.closest('tr');
+      if (tr) tr.classList.add('dragging-row');
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', id);
+      }
+      if (hasActiveReorderFilters()) {
+        showToast('Nota: hai filtri, intervallo date o Sequenza Carico attivi; l\'ordine salvato è quello del giorno.');
+      }
+    }
+
+    function handleRowDragOver(event) {
+      if (!draggedRowMeta) return;
+      event.preventDefault();
+      const tr = event.currentTarget;
+      const rect = tr.getBoundingClientRect();
+      const after = (event.clientY - rect.top) > rect.height / 2;
+      tr.classList.toggle('drag-over-top', !after);
+      tr.classList.toggle('drag-over-bottom', after);
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    }
+
+    function handleRowDragLeave(event) {
+      const tr = event.currentTarget;
+      if (!tr.contains(event.relatedTarget)) {
+        tr.classList.remove('drag-over-top', 'drag-over-bottom');
+      }
+    }
+
+    function handleRowDrop(event, targetId, targetDate) {
+      event.preventDefault();
+      const tr = event.currentTarget;
+      const rect = tr.getBoundingClientRect();
+      const insertAfter = (event.clientY - rect.top) > rect.height / 2;
+      const src = draggedRowMeta;
+      draggedRowMeta = null;
+      clearRowDragIndicators();
+
+      if (!src || src.id === targetId) return;
+      const srcDate = src.rowDate || currentDate;
+      const dstDate = targetDate || currentDate;
+      if (srcDate !== dstDate) {
+        showToast('Il trascinamento funziona tra righe della stessa data.', true);
+        return;
+      }
+
+      const dayRows = db.days[srcDate] || [];
+      const fromIdx = dayRows.findIndex((r) => r.id === src.id);
+      const toIdx = dayRows.findIndex((r) => r.id === targetId);
+      if (fromIdx < 0 || toIdx < 0) return;
+
+      const [moved] = dayRows.splice(fromIdx, 1);
+      let insertIdx = toIdx + (insertAfter ? 1 : 0);
+      if (fromIdx < insertIdx) insertIdx--;
+      dayRows.splice(insertIdx, 0, moved);
+
+      saveDb();
+      renderDailyView();
+    }
+
+    function handleRowDragEnd() {
+      draggedRowMeta = null;
+      clearRowDragIndicators();
+    }
+
     function moveRow(id, dir) {
       const dayRows = getDayRows();
       const idx = dayRows.findIndex((r) => r.id === id);
@@ -1404,10 +1504,11 @@
             : (r.delivered ? `<span class="delivered-tag">CONSEGNATO</span>` : '');
 
           return `
-            <tr class="border-b border-slate-200 hover:bg-slate-50 ${r.delivered ? 'row-delivered' : ''}">
+            <tr data-row-id="${r.id}" data-row-date="${rowDate}" ondragover="handleRowDragOver(event)" ondragleave="handleRowDragLeave(event)" ondrop="handleRowDrop(event, '${r.id}', '${rowDate}')" class="border-b border-slate-200 hover:bg-slate-50 ${r.delivered ? 'row-delivered' : ''}">
               <td class="px-1.5 py-1.5 text-center align-top whitespace-nowrap">
                 <div class="font-black text-[10px] text-slate-700">${displaySeq}</div>
-                <div class="no-print flex justify-center gap-0.5 mt-0.5">
+                <div class="no-print flex justify-center items-center gap-0.5 mt-0.5">
+                  <span class="drag-handle px-1 bg-slate-100 hover:bg-sky-100 text-slate-700 rounded text-[10px] font-bold" draggable="true" title="Trascina per spostare" ondragstart="handleRowDragStart(event, '${r.id}', '${rowDate}')" ondragend="handleRowDragEnd(event)">⠿</span>
                   <button type="button" onclick="moveRow('${r.id}',-1)" class="px-1 bg-slate-200 hover:bg-slate-300 rounded text-[9px] cursor-pointer">▲</button>
                   <button type="button" onclick="moveRow('${r.id}',1)" class="px-1 bg-slate-200 hover:bg-slate-300 rounded text-[9px] cursor-pointer">▼</button>
                 </div>
