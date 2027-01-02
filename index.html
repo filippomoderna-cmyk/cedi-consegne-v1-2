@@ -404,7 +404,7 @@
           <thead>
             <tr class="bg-slate-800 text-white text-[10px] uppercase tracking-wider">
               <th class="px-2 py-2 text-center w-14">Ord.</th>
-              <th class="px-2 py-2 text-left">Codice</th>
+              <th class="px-2 py-2 text-left whitespace-nowrap"><span>Codice</span> <button type="button" id="copyCodesBtn" onclick="copyVisibleClientCodes(event)" title="Clic: copia tutti i codici visibili (A→Z) • Shift+Clic: senza duplicati" class="no-print ml-1 px-1.5 py-0.5 rounded bg-slate-700 hover:bg-emerald-600 text-[9px] font-bold uppercase tracking-normal cursor-pointer">Copia</button></th>
               <th class="px-2 py-2 text-left">Ragione Sociale / Note</th>
               <th class="px-2 py-2 text-left">Località / Indirizzo</th>
               <th class="px-2 py-2 text-center">PR</th>
@@ -1618,6 +1618,69 @@
         document.body.classList.remove('mode-daily', 'mode-loading', 'mode-bordereau', 'mode-summary', 'mode-guide', 'page-break-groups');
         document.body.classList.add('mode-daily');
       }, 300);
+    }
+
+
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text).catch(() => fallbackCopyText(text));
+      }
+      return fallbackCopyText(text);
+    }
+
+    function fallbackCopyText(text) {
+      return new Promise((resolve, reject) => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          ok ? resolve() : reject(new Error('execCommand failed'));
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    function copyVisibleClientCodes(event) {
+      const rows = getFilteredDailyRows();
+      if (!rows.length) {
+        showToast('Nessun codice visibile da copiare.', true);
+        return;
+      }
+      const uniqueOnly = Boolean(event && event.shiftKey);
+      let codes = rows.map((r) => String(r.code || '').trim()).filter(Boolean);
+      if (uniqueOnly) {
+        codes = [...new Set(codes)];
+      }
+      if (!codes.length) {
+        showToast('Nessun codice valido nelle righe visibili.', true);
+        return;
+      }
+      copyTextToClipboard(codes.join('\n')).then(() => {
+        const btn = document.getElementById('copyCodesBtn');
+        if (btn) {
+          const prev = btn.textContent;
+          btn.textContent = 'OK (' + codes.length + ')';
+          btn.classList.add('bg-emerald-600');
+          setTimeout(() => {
+            btn.textContent = prev;
+            btn.classList.remove('bg-emerald-600');
+          }, 1400);
+        }
+        showToast(
+          uniqueOnly
+            ? `Copiati ${codes.length} codici univoci per Excel.`
+            : `Copiati ${codes.length} codici clienti (ordine visibile) per Excel.`
+        );
+      }).catch(() => {
+        showToast('Impossibile copiare negli appunti.', true);
+      });
     }
 
     function copyWhatsAppSummary() {
