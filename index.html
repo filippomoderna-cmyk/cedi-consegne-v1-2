@@ -732,6 +732,7 @@
 
   <script>
     const STORAGE_KEY = 'cedi_salerno_gestione_consegne_v1';
+    const FILTER_STORAGE_KEY = 'cedi_salerno_ui_filters_v1';
     const HUB_ORIGIN = 'Via Andrea De Luca 24, Salerno, SA';
     const DAY_NAMES_SHORT = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
     const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -798,8 +799,18 @@
     }
 
     let db = loadDb();
-    let currentDate = getTodayIso();
-    let currentDateTo = getTodayIso();
+    function loadSavedFilters() {
+      try {
+        const raw = sessionStorage.getItem(FILTER_STORAGE_KEY) || localStorage.getItem(FILTER_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    const _savedFilters = loadSavedFilters();
+    let currentDate = _savedFilters.currentDate || getTodayIso();
+    let currentDateTo = _savedFilters.currentDateTo || currentDate;
     let editingClientCode = null;
 
     function loadDb() {
@@ -814,6 +825,50 @@
         return parsed;
       } catch (_) {
         return createDefaultData();
+      }
+    }
+
+    function saveUiFilters() {
+      const payload = {
+        currentDate,
+        currentDateTo,
+        giro: document.getElementById('filterGiroSelect')?.value || 'ALL',
+        carrier: document.getElementById('filterCarrierSelect')?.value || 'ALL',
+        delivered: document.getElementById('filterDeliveredSelect')?.value || 'ALL',
+        seqMode: document.getElementById('sequenceModeSelect')?.value || 'unload',
+        pageBreak: Boolean(document.getElementById('pageBreakGroupsCheckbox')?.checked)
+      };
+      try {
+        const serialized = JSON.stringify(payload);
+        sessionStorage.setItem(FILTER_STORAGE_KEY, serialized);
+        localStorage.setItem(FILTER_STORAGE_KEY, serialized);
+      } catch (_) {}
+    }
+
+    function restoreUiFilters() {
+      const f = loadSavedFilters();
+      if (!f || typeof f !== 'object') return;
+      if (f.currentDate) currentDate = f.currentDate;
+      if (f.currentDateTo) currentDateTo = f.currentDateTo;
+      if (f.giro) {
+        const el = document.getElementById('filterGiroSelect');
+        if (el && [...el.options].some((o) => o.value === f.giro)) el.value = f.giro;
+      }
+      if (f.carrier) {
+        const el = document.getElementById('filterCarrierSelect');
+        if (el && [...el.options].some((o) => o.value === f.carrier)) el.value = f.carrier;
+      }
+      if (f.delivered) {
+        const el = document.getElementById('filterDeliveredSelect');
+        if (el && [...el.options].some((o) => o.value === f.delivered)) el.value = f.delivered;
+      }
+      if (f.seqMode) {
+        const el = document.getElementById('sequenceModeSelect');
+        if (el && [...el.options].some((o) => o.value === f.seqMode)) el.value = f.seqMode;
+      }
+      if (typeof f.pageBreak === 'boolean') {
+        const el = document.getElementById('pageBreakGroupsCheckbox');
+        if (el) el.checked = f.pageBreak;
       }
     }
 
@@ -965,6 +1020,7 @@
       if (currentDateTo < currentDate) {
         currentDateTo = currentDate;
       }
+      saveUiFilters();
       renderDailyView();
     }
 
@@ -1548,6 +1604,7 @@
         </div>`;
 
       document.getElementById('sumDocContent').innerHTML = carrierTable + giroTable;
+      saveUiFilters();
     }
 
     function printDocument(mode) {
@@ -2006,6 +2063,7 @@
     }
 
     populateDropdowns();
+    restoreUiFilters();
     saveDb();
     renderDailyView();
   </script>
@@ -2034,7 +2092,7 @@
       const dump = {};
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && !k.startsWith('sb-')) dump[k] = localStorage.getItem(k);
+        if (k && !k.startsWith('sb-') && k !== 'cedi_salerno_ui_filters_v1') dump[k] = localStorage.getItem(k);
       }
       return dump;
     }
@@ -2045,7 +2103,7 @@
       if (!entries.length) return false;
       _isApplyingCloud = true;
       try {
-        entries.forEach(([k, v]) => { if (typeof v === 'string') localStorage.setItem(k, v); });
+        entries.forEach(([k, v]) => { if (typeof v === 'string' && k !== 'cedi_salerno_ui_filters_v1') localStorage.setItem(k, v); });
       } finally {
         _isApplyingCloud = false;
       }
