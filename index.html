@@ -1,3 +1,686 @@
+
+Gemini
+Nuova chat
+Raccolta
+Pianificato
+Personalizza
+
+Altro
+Nuovo notebook
+Un po di tutto
+Estrazione dati DDT
+Ottimizzazione Tabella Gestione Dipendenti
+come puoi vedere ho aggiunto un altro grafico, mi serve una formula per capire la differenza da mettere in e2 e poi aggiornare l
+Revisione email autorizzazione ritiro bancali
+Macro VBA: Filtro mese/anno
+Addebito per danni in busta paga
+Automazione Stampa Giri Vettore Excel
+Automatizzare Estratto Conto Clienti Excel
+Formalizzazione Piani Consegna Clienti Storici
+Proposta Consegna Personalizzata
+Container linee guida
+Adattare Formula Excel con Riferimenti Strutturati
+PEC MODERNA
+Chiusura CEDI per inventario
+Piano ferie Excel dipendenti
+Relazione contestazione cliente e verifica logistica
+Modulo Commissionatori Elettrici Aggiornato
+Macro per Piano Ferie Automatico
+Richiesta Integrazione Pedane Consegna Sabato
+Correzione Mail: Errori Software e Input
+Correzione Messaggio Logistica Aziendale
+Dati per Fattura Addebito Trasporto
+Contestazione Addebito per Mancanza Comunicazione
+Analisi IBAN Italiano: Struttura e Componenti
+Turnazione motta
+Creami un modulo da far firmare al vettore JOLLY TRASPORTI in cui diciamo che ad oggi 22 maggio 2025 il debito pedane è di:  EPAL -109 CHEP -10181 LPR -1500 mentre invece al 15 febbraio 2025 il debito pedane è di: EPAL +188 CHEP -9465 LPR -1387 poi da qui servirebbe una dicitura che indichi il fatto che tutti i buoni fatti fino al 15 febbraio 2025 sono stati tutti consegnati in data 22 maggio 2025 e che non hanno più buoni in loro possesso e che a partire da questa data (spazio per inserire la data) non verranno più ritenuti validi eventuali altri buoni mostrati ipoteticamente in futuro. nota per gemini: in pratica stiamo chiudendo un saldo con questo vettore e ci deve certificare che non ha altri buoni da poter usare
+Excel Formula for Unique Dates
+Comunicazioni, email ed altro
+Macro stat.perp.
+Sollecito Bancali e Proforma Addebito
+
+Attività
+Marcianise, Italia
+Dal tuo indirizzo IP
+Conversazione con Gemini
+ma su git up è di un verde non cliccabile esce il divieto se ci vado sopra
+
+Esatto: su GitHub Commit changes... diventa non cliccabile (con il cursore di divieto) quando non ci sono modifiche non salvate rispetto all'ultima versione sul branch main — cioè la modifica che vedi è già stata committata in precedenza.   
+image_18ef37.png
+
+Fai così:
+
+Clicca Cancel changes per uscire dall'editor senza rischiare nulla.   
+image_18ef37.png
+
+Controlla la scheda Actions del repository per essere sicuro che l'ultimo deploy di GitHub Pages sia verde (completato).
+
+Apri la scheda del tuo gestionale (cedi-consegne-v1-2), fai Ctrl+F5 e poi apri Console (F12 → Console) su quella scheda (non su Gemini) per vedere il messaggio esatto di Cloud pull error:.
+
+Se preferisci, dimmi solo la riga di errore che esce in Console su quella scheda e andiamo dritti al punto.
+
+ercco qua
+
+Ecco il colpevole: status of 401 su isdvbahjpofujbimdvzy.supabase.co/.../cedi_state?select=payload,updated_at&id=eq.main. Non è colpa della tabella né delle policy RLS: Supabase sta rifiutando la chiave API (o la versione dell'SDK non accetta quel formato/valore di SUPABASE_KEY).   
+image_18eb3b.png
+
+Come risolverlo (in 2 minuti)
+Controlla la chiave copiata su Supabase: vai in Settings → API Keys, copia di nuovo la Publishable key (sb_publishable_...) assicurandoti che non sia troncata o con spazi/caratteri mancanti.
+
+Prova la chiave anon (JWT) se la publishable continua a dare 401: nella stessa pagina clicca View legacy API keys, copia la chiave anon (quella che inizia con eyJ...), incollala in SUPABASE_KEY dentro index.html su GitHub e fai Commit changes.
+
+Controlla la versione dell'SDK in <head>: verifica che sia caricato @supabase/supabase-js@2 (se avevi un link diverso o bloccato, createClient può inviare intestazioni non allineate).
+
+Verifica finale: attendi la fine del deploy in Actions, poi sull'app fai Ctrl+F5 — il 401 in Console deve sparire e, cliccando Sync ora, il badge deve diventare verde Cloud: sincronizzato.
+
+Se anche con la chiave anon (eyJ...) resta 401, espandi la freccia accanto a ▶ Object nella Console e dimmi il message che c'è dentro.
+
+non ci sto capendo niente...
+
+È normalissimo che ti sia venuto il mal di testa, ma adesso il problema è uno solo ed è chiarissimo:
+
+Nella scheda API Keys hai già la chiave anon (eyJhbGci...) pronta da copiare.   
+image_1890a2.png
+
+Su GitHub, nella riga 1910 di index.html, avevi ancora la vecchia sb_publishable_... (che su questo progetto ti ha dato 401 in Console).   
+image_18ef37.png
++ 1
+
+In più, nell'editor di GitHub hai messo <script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2)"></script> alla riga 3 (prima di <head>): non rompe tutto, ma è più pulito metterlo dentro <head> (o subito prima di </head>).   
+image_1890c0.png
+
+Facciamo solo 3 mosse (niente altro)
+Copia la chiave anon (eyJ...) da Supabase (pulsante Copy nella terza immagine).   
+image_1890a2.png
+
+Su GitHub, vai alla riga 1910 di index.html e sostituisci il contenuto di SUPABASE_KEY con quella chiave eyJ... (lasciando gli apici singoli).   
+image_18ef37.png
++ 1
+
+Clicca Commit changes..., attendi 1–2 minuti che GitHub Pages finisca il deploy, poi sull'app fai Ctrl+F5 e premi Sync ora.   
+image_18ef37.png
++ 1
+
+Se vuoi sistemare anche la riga 3, tagliala da lì e incollala subito prima di </head>, poi fai Commit changes....   
+image_1890c0.png
+
+Appena il badge diventa verde (Cloud: sincronizzato), ricarica la pagina sul portatile e hai finito.   
+image_18913b.png
+
+dopo i primi due screen ho fatto commit changes ho aggiornato la pagina e da comunque errore e ho passo pure sync
+
+Ora è chiarissimo: la chiave eyJ... funziona, ma a PostgreSQL mancano i permessi SQL sulla tabella (code: 42501, permission denied for table cedi_state sia su GET che su POST). La policy RLS da sola non basta se il ruolo anon non ha il GRANT sulla tabella.   
+image_1888e6.jpg
++ 1
+
+1
+Assegna i permessi a anon e authenticated
+Supabase → SQL Editor
+Apri SQL Editor → New query, incolla ed esegui:
+
+SQL
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.cedi_state to anon, authenticated;
+Verification: in basso compare Success. No rows returned senza errori rossi.
+
+2
+Ricarica e riprova Sync ora
+Scheda dell'app su GitHub Pages
+Torna su cedi-consegne-v1-2, premi Ctrl+F5 e clicca Sync ora.
+Verification: il badge passa a Cloud: sincronizzato e in Console scompaiono gli errori 401 / 42501.
+
+3
+Verifica allineamento dati
+Portatile
+Apri lo stesso link sul portatile e fai Ctrl+F5.
+Verification: compaiono i 799 clienti e le consegne del 31/12/2026 senza errori in Console.
+
+niente da fare
+
+Il GRANT su Supabase è andato a buon fine (Success. No rows returned), quindi il database ora è a posto. Il problema adesso è solo nell'ultimo index.html su GitHub: nello screenshot della Console vedi un 404 (Not Found) su un URL relativo sballato (.../cedi-consegne-v1-2/([https://cdn.jsd](https://cdn.jsd)...) e il badge Cloud: non configurato.   
+image_18855d.png
++ 1
+
+In pratica, quando hai modificato il file su GitHub si è rotto il tag <script> dell'SDK Supabase (oppure hai incollato l'URL dentro un attributo/testo sbagliato).   
+image_188275.jpg
+
+Come chiuderla in 2 minuti
+Apri index.html su GitHub in Edit e controlla che il tag dell'SDK sia scritto pulito (senza parentesi o doppi URL):
+
+HTML
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+Controlla in fondo al file che SUPABASE_URL e SUPABASE_KEY abbiano entrambi gli apici e la chiave eyJ... intera (niente INCOLLA_QUI).
+
+Clicca Commit changes, attendi ~1–2 minuti che il deploy di GitHub Pages finisca, poi sull'app fai Ctrl+F5 e premi Sync ora.
+
+Se vuoi essere sicuro senza cercare a mano nel file, incolla qui le prime 10 righe e le ultime 15 righe di index.html e ti dico esattamente cosa cancellare o sostituire.
+
+aiuto...
+
+Respiro profondo, qui la riga 1910 è già a posto: hai SUPABASE_URL giusto e la chiave anon (eyJ...) dentro gli apici. Il motivo per cui prima ti è uscito Cloud: non configurato con quel 404 era solo il tag <script> dell'SDK in cima al file che si era incollato male (con [https://cdn.jsd](https://cdn.jsd)... appiccicato all'URL di GitHub Pages).   
+image_187dc5.png
++ 1
+
+Cosa sistemare adesso (solo 2 righe, niente altro)
+Vai in cima a index.html (righe 1–5) e cancella qualunque riga <script src=...supabase... sballata.
+
+Metti questa riga pulita subito prima di </head>:
+
+HTML
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+Controlla che in fondo (alla riga 1910, come nello screen) ci sia ancora la chiave eyJ... intera.   
+image_187dc5.png
+
+Clicca Commit changes, attendi ~1–2 minuti che GitHub Pages finisca il deploy, poi sull'app fai Ctrl+F5 e premi Sync ora.
+
+Se anche dopo questo dovesse restare rosso
+Non ti bloccare: la tua app sta già funzionando in locale con i 799 clienti e le consegne del 31/12/2026, e hai il backup JSON. Se vuoi, dopo Ctrl+F5 dimmi solo cosa esce in Console (una riga, senza aprire altro) e chiudiamo.   
+image_188275.jpg
+
+cosi va bene ?
+
+Sì, perfetto. Alla riga 4 il tag <script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2)"></script> è pulito e dentro <head>.   
+image_187a7e.png
+
+Ora chiudi il giro con questi 3 passaggi:
+
+Scorri in fondo e clicca Commit changes... (se non è già salvato sul branch main).   
+image_187a7e.png
+
+Aspetta 1–2 minuti che GitHub Pages finisca il deploy.
+
+Sul PC fisso apri l'app, fai Ctrl+F5 e premi Sync ora: il badge deve passare a Cloud: sincronizzato (poi ricarica sul portatile).
+
+continua a dare non configurato
+
+Il badge dice Cloud: non configurato proprio per quel 404 in Console: se l'SDK di Supabase non si scarica, window.supabase non esiste e il codice si ferma lì.   
+image_1879df.jpg
+
+Fai questi 3 controlli rapidi (uno alla volta):
+
+Controlla GitHub → Actions: verifica che l'ultimo deploy di Pages sia verde (completato) e non ancora in corso; se è già verde, apri una finestra in incognito (Ctrl+Shift+N) per escludere la cache del browser.
+
+Controlla la riga 4 su GitHub: assicurati che non ci siano spazi, caratteri invisibili o troncamenti nell'URL di jsDelivr ([https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2)).   
+image_187a7e.png
+
+Alternativa CDN (se jsDelivr continua a dare 404): sostituisci la riga 4 con:
+
+HTML
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+Poi Commit changes, attendi il deploy e fai Ctrl+F5.
+
+Se vuoi toglierti il pensiero subito, dimmi solo se in Actions l'ultimo run è completato o fallito.
+
+elabora bozza da copiare e incollare, la devo inviare al mio ufficio:
+
+Buongiorno,
+
+inoltriamo insieme al file delle presenze anche un'elenco di risorse a cui va fatta una lettera di contestazione disciplinare, in quanto senza alcun preavviso o comunicazione nonostante sia stato detto più volte e inviato messaggio/preavviso scritto di nuovo nel gruppo lavorativo in data 30 dicembre 2026, le seguenti risorse si sono allontanate dal posto di lavoro alle ore 11:45 nonostante si è comunicato prima le ore 14:00 e poi successivamente le ore 13:00 poichè messi bene con il lavoro.
+
+Ferro Antonio
+
+Ferro Claudio
+
+Monetti Bruno
+
+Pecoraro Ivan
+
+Tuberosa Aldo
+
+Caiazzo Rosario
+
+De Lucci Marco
+
+Pomposelli Riccardo
+
+Iuliano Simone
+
+Bove Marco
+
+Iennaco Enrico
+
+alle stesse nel suddetto file delle presenza abbiamo tolto 2 ore a titolo punitivo.
+
+Ecco una bozza pronta da copiare e incollare, formattata in modo formale e tracciabile per l'ufficio:
+
+Oggetto: File presenze e richiesta avvio contestazione disciplinare — Allontanamento ingiustificato (30/12/2026)
+
+Buongiorno,
+
+in allegato trasmettiamo il file delle presenze aggiornato e l'elenco delle risorse per le quali si richiede l'avvio di formale contestazione disciplinare.
+
+Nonostante le ripetute indicazioni verbali e l'ulteriore avviso scritto trasmesso sul gruppo di lavoro in data 30 dicembre 2026 — con cui era stata comunicata inizialmente l'uscita alle ore 14:00 e successivamente anticipata alle ore 13:00 in ragione dell'andamento delle attività — le risorse sotto indicate si sono allontanate dal posto di lavoro alle ore 11:45 senza alcun preavviso né autorizzazione:
+
+Ferro Antonio
+
+Ferro Claudio
+
+Monetti Bruno
+
+Pecoraro Ivan
+
+Tuberosa Aldo
+
+Caiazzo Rosario
+
+De Lucci Marco
+
+Pomposelli Riccardo
+
+Iuliano Simone
+
+Bove Marco
+
+Iennaco Enrico
+
+Nel file delle presenze allegato è stata applicata una decurtazione di 2 ore per ciascuno dei nominativi elencati. Restiamo a disposizione per eventuali riscontri (inclusi i relativi riscontri scritti/timbrature/registrazioni).
+
+Cordiali saluti,
+
+Filippo La Monica
+
+Nota operativa rapida: se in amministrazione preferiscono gestire la trattenuta solo dopo l'esito del procedimento disciplinare (per evitare contestazioni formali su eventuali recuperi anticipati), valuta di segnalarlo a voce al tuo ufficio; per il resto il testo è già completo.
+
+per quanto riguarda il file delle presenze chiediamo che butta un occhio in più vista la mole di lavoro di questo mese vista la chiusura del cedi di marcianise e le varie cose da gestire un occhio in più
+
+
+
+
+
+
+
+senza che rompe le palle perché qualcosa non si trova in pratica
+
+Ecco la bozza aggiornata, con un tono fermo e professionale che chiede una verifica attenta senza risultare polemico:
+
+Oggetto: File presenze e richiesta avvio contestazione disciplinare — Allontanamento ingiustificato (30/12/2026)
+
+Buongiorno,
+
+in allegato trasmettiamo il file delle presenze aggiornato e l'elenco delle risorse per le quali si richiede l'avvio di formale contestazione disciplinare.
+
+Nonostante le ripetute indicazioni verbali e l'ulteriore avviso scritto trasmesso sul gruppo di lavoro in data 30 dicembre 2026 — con cui era stata comunicata inizialmente l'uscita alle ore 14:00 e successivamente anticipata alle ore 13:00 in ragione dell'andamento delle attività — le risorse sotto indicate si sono allontanate dal posto di lavoro alle ore 11:45 senza alcun preavviso né autorizzazione:
+
+Ferro Antonio
+
+Ferro Claudio
+
+Monetti Bruno
+
+Pecoraro Ivan
+
+Tuberosa Aldo
+
+Caiazzo Rosario
+
+De Lucci Marco
+
+Pomposelli Riccardo
+
+Iuliano Simone
+
+Bove Marco
+
+Iennaco Enrico
+
+Nel file delle presenze allegato è stata applicata una decurtazione di 2 ore per ciascuno dei nominativi elencati.
+
+Vista la particolare mole di lavoro di questo mese — legata anche alla chiusura del Ce.Di. di Marcianise e alle relative attività straordinarie da gestire — vi chiediamo la cortesia di dare un'occhiata in più al file delle presenze prima della chiusura definitiva, così da verificare congiuntamente eventuali scostamenti o anomalie e intervenire tempestivamente prima dell'elaborazione dei cedolini.
+
+Restiamo a disposizione per eventuali riscontri (inclusi i relativi riscontri scritti/timbrature/registrazioni).
+
+Cordiali saluti,
+
+Filippo La Monica
+
+dobbiamo fare una piccola modifica all'applicativo delle consegne, dobbiamo aggiungere a sinistra o a destra della lista per ogni cliente una spunta consegnato cosi da fleggare quando il cliente è andato in consegna, con conseguente filtro per vedere o non vedere quelli già consegnati, quelli consegnati potrebbero tipo vedersi colorati in un verde chiaro cosi da risaltare subito, e cosi facendo rimarrebbe una traccaiabilità dei consegnati, attuiamo questa modifica e vedi tu come renderla al meglio questa cosa, inoltre un'altra domanda ora il codice devo andarlo a modificare direttamente su github ?
+
+Sì, la modifica va comunque salvata su GitHub (in Edit su index.html con Commit changes, oppure sostituendo il file se tieni una copia master sul PC): non ho accesso diretto al tuo repository e nei messaggi precedenti non c'è l'intero index.html (solo spezzoni e schermate), quindi non posso riscriverti l'intero file senza rischiare di tagliare pezzi della v1.2.   
+image_1be167.png
+
+Il lato positivo è che il cloud è già verde (Cloud: sincronizzato): se il flag "consegnato" viene salvato dentro lo stato/dati dell'app (e quindi dentro localStorage tramite il tuo saveDb()), ti resta tracciato anche sull'altro PC senza toccare Supabase.   
+image_1be167.png
+
+Come impostarlo al meglio
+Posizione spunta: colonna CONS. all'estrema destra (accanto ad AZIONI), così non sfasi l'ordine visivo S1, S2... né la lettura di codice/indirizzo.   
+image_1be167.png
+
+Evidenza visiva: riga in verde chiaro (#dcfce7 con bordo sinistro verde) e, se vuoi tracciabilità reale, salvataggio di delivered: true + deliveredAt (ora di spunta) sull'elemento della giornata.
+
+Filtro: una tendina STATO CONSEGNA accanto a FILTRA VETTORE con Tutti, Da consegnare (nasconde i già consegnati), Solo consegnati.   
+image_1be167.png
+
+Pezzi da incollare in index.html
+CSS (dentro <style>):
+
+CSS
+tr.row-delivered {
+  background-color: #dcfce7 !important;
+  box-shadow: inset 4px 0 0 #16a34a;
+}
+tr.row-delivered td {
+  color: #14532d;
+}
+.delivered-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #16a34a;
+  color: #fff;
+  margin-left: 6px;
+}
+Filtro (accanto a FILTRA VETTORE):
+
+HTML
+<div>
+  <label class="block text-[11px] font-bold text-slate-600 mb-1">STATO CONSEGNA</label>
+  <select id="filterDelivered" onchange="renderDailyView()" class="border border-slate-300 rounded px-2 py-1.5 text-xs font-semibold bg-white">
+    <option value="all">Tutti</option>
+    <option value="pending">Da consegnare</option>
+    <option value="delivered">Solo consegnati</option>
+  </select>
+</div>
+Intestazione e cella in tabella:
+
+Nell'intestazione (<thead>): aggiungi <th class="px-2 py-2 text-center">CONS.</th>.
+
+Dentro renderDailyView(), per ogni riga item (o chiave univoca date + code + index/id):
+
+Filtra prima di renderizzare usando getDeliveryFilter() (all / pending / delivered).
+
+Applica row-delivered se item.delivered è true.
+
+Aggiungi la cella:
+
+HTML
+<td class="px-2 py-2 text-center whitespace-nowrap">
+  <input type="checkbox" ${item.delivered ? 'checked' : ''} onchange="toggleDelivered('${item.id}', this.checked)" class="w-4 h-4 accent-emerald-600 cursor-pointer" title="Segna come consegnato">
+</td>
+Logica JS (nel tuo <script> principale, vicino a saveDb()):
+
+JavaScript
+function getDeliveryFilter() {
+  const el = document.getElementById('filterDelivered');
+  return el ? el.value : 'all';
+}
+
+function toggleDelivered(rowId, isDelivered) {
+  // Adatta al nome della tua array/mappa delle consegne giornaliere (es. dailyItems / db.deliveries)
+  const target = (window.dailyDeliveries || []).find(r => String(r.id) === String(rowId));
+  if (!target) return;
+  target.delivered = Boolean(isDelivered);
+  target.deliveredAt = isDelivered ? new Date().toISOString() : null;
+  if (typeof saveDb === 'function') saveDb();
+  if (typeof renderDailyView === 'function') renderDailyView();
+}
+Attenzione a 2 dettagli prima del commit
+Stampa / Bordereau / WhatsApp: se non vuoi che la spunta o il verde sporchino le stampe, nascondi la colonna .no-print in @media print e lascia che i filtri agiscano solo sulla vista a schermo.
+
+Sincronizzazione: se il tuo saveDb() salva un oggetto JSON in localStorage, il wrapper Supabase che hai già messo dovrebbe fare il push in automatico; dopo il deploy fai Ctrl+F5 e testa una spunta + Sync ora.   
+image_1be167.png
+
+Se vuoi che te lo aggancio ai nomi esatti delle tue variabili, incolla qui solo le 15–20 righe di renderDailyView() dove costruisce il <tr> di ogni riga.
+
+vedi se può andare cosi, ti ho scritto tutto il codice index in questo blocco note
+
+Sì, la base del tuo index.txt è pulita e già compatibile con il cloud (il saveDb() scrive in localStorage e il wrapper Supabase fa push/pull automatico).   
+index.txt
+
+Però ci sono 3 cose da sistemare prima di fare il commit su GitHub:
+
+Stampa / Snapshot: la colonna CONS. e il verde non devono finire nelle stampe (Bordereau, Lista di Carico, Riepilogo) né nello Snapshot HTML.
+
+Tracciabilità per giorno: se salvi delivered e deliveredAt dentro ogni riga di db.days[currentDate], resta legato a quella data e si sincronizza col cloud.
+
+Filtro: aggiungiamo il filtro Stato Consegna (Tutti, Da consegnare, Solo consegnati) nella barra filtri.
+
+Cosa aggiungere / modificare nel tuo index.txt
+Nel <style> (aggiungi in fondo alle regole CSS):
+
+CSS
+tr.row-delivered {
+  background-color: #dcfce7 !important;
+  box-shadow: inset 4px 0 0 #16a34a;
+}
+tr.row-delivered td {
+  color: #14532d;
+}
+.delivered-tag {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #16a34a;
+  color: #ffffff;
+  margin-left: 4px;
+}
+Nella barra filtri (subito dopo <select id="filterCarrierSelect" ...>):
+
+HTML
+<div>
+  <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Stato Consegna</label>
+  <select id="filterDeliveredSelect" onchange="renderDailyView()" class="border border-slate-300 rounded px-2.5 py-1.5 text-xs bg-white min-w-[130px]">
+    <option value="ALL">Tutti</option>
+    <option value="PENDING">Da consegnare</option>
+    <option value="DELIVERED">Solo consegnati</option>
+  </select>
+</div>
+Nell'intestazione della tabella (<thead> di dailyTableBody):
+Aggiungi in fondo:
+
+HTML
+<th class="no-print px-2 py-2 text-center">Cons.</th>
+In getFilteredDailyRows():
+Nel .filter((x) => { ... }) aggiungi:
+
+JavaScript
+const delFilter = document.getElementById('filterDeliveredSelect')?.value || 'ALL';
+const isDel = Boolean(x.row.delivered);
+if (delFilter === 'PENDING' && isDel) return false;
+if (delFilter === 'DELIVERED' && !isDel) return false;
+In renderDailyView():
+
+Se non ci sono righe, cambia colspan="14" in colspan="15".
+
+Sul <tr> di ogni riga metti:
+<tr class="border-b border-slate-200 hover:bg-slate-50 ${r.delivered ? 'row-delivered' : ''}">
+
+Sotto il nome cliente (se r.delivered), puoi mostrare l'ora di spunta:
+${r.delivered && r.deliveredAt ? CONS. ${new Date(r.deliveredAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} : ''}
+
+Prima della chiusura </tr>, aggiungi la cella:
+
+HTML
+<td class="no-print px-2 py-1.5 text-center align-top whitespace-nowrap">
+  <input type="checkbox" ${r.delivered ? 'checked' : ''} onchange="toggleDelivered('${r.id}', this.checked)" class="w-4 h-4 accent-emerald-600 cursor-pointer" title="Segna come consegnato" />
+</td>
+Funzione toggleDelivered (vicino a updateRowField):
+
+JavaScript
+function toggleDelivered(id, isDelivered) {
+  const row = getDayRows().find((r) => r.id === id);
+  if (!row) return;
+  row.delivered = Boolean(isDelivered);
+  row.deliveredAt = isDelivered ? new Date().toISOString() : null;
+  saveDb();
+  renderDailyView();
+}
+Come caricarlo su GitHub
+Salva il file come index.html (non index.txt).
+
+Su GitHub apri cedi-consegne-v1-2 → index.html → Edit, incolla il contenuto aggiornato, fai Commit changes, attendi il deploy e sul PC/portatile fai Ctrl+F5.
+
+Se vuoi, incolla solo il blocco di renderDailyView() attorno al <tr> dopo averlo modificato e ti controllo al volo che non ci siano refusi.
+
+verifica un attimo il codice ho aggiunto qui quello che mi hai detto, prima di farlo su github
+
+Bene che hai fatto controllare prima del commit: ci sono 4 errori bloccanti che rompono il rendering o il JavaScript (più 1 dettaglio di layout).   
+index.txt
+
+Errori da correggere prima di caricare su GitHub
+Errore di sintassi JS in getFilteredDailyRows() (blocca l'intera tabella)
+Hai incollato il filtro delFilter prima di .map(...) invece che dentro .filter(...), usando x.row dove x non esiste ancora:
+
+JavaScript
+const list = getDayRows()
+const delFilter = document.getElementById('filterDeliveredSelect')?.value || 'ALL';
+const isDel = Boolean(x.row.delivered); // <-- CRASH: x is not defined
+Va spostato dentro .filter((x) => { ... }) usando x.row.delivered.
+
+Select "Filtra Vettore" rotto nell'HTML
+Hai incollato il blocco Stato Consegna dentro <select id="filterCarrierSelect">, prima di <option value="ALL">Tutti i vettori</option>. Va messo dopo la chiusura </select> di filterCarrierSelect.
+
+Intestazione tabella (<thead>) sballata
+<th class="no-print px-2 py-2 text-center">Cons.</th> è finito fuori dal <tr ...>. Va messo dentro il <tr ...>, alla fine (dopo Azioni).
+
+Manca toggleDelivered() e non ci sono classe/checkbox/badge in renderDailyView()
+
+Non hai incollato la funzione toggleDelivered(id, isDelivered).
+
+Il <tr> non ha ${r.delivered ? 'row-delivered' : ''}.
+
+Non c'è il badge delivered-tag né la cella <input type="checkbox"> in fondo alla riga.
+
+Il colspan della riga vuota è rimasto 14 invece di 15.
+
+
+index.txt
+Pezzi pronti da sostituire in index_2.txt (poi salvalo come index.html)
+A) Filtro Vettore + Stato Consegna
+
+HTML
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Filtra Vettore</label>
+              <select id="filterCarrierSelect" onchange="renderDailyView()" class="border border-slate-300 rounded px-2.5 py-1.5 text-xs bg-white min-w-[135px]">
+                <option value="ALL">Tutti i vettori</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Stato Consegna</label>
+              <select id="filterDeliveredSelect" onchange="renderDailyView()" class="border border-slate-300 rounded px-2.5 py-1.5 text-xs bg-white min-w-[130px]">
+                <option value="ALL">Tutti</option>
+                <option value="PENDING">Da consegnare</option>
+                <option value="DELIVERED">Solo consegnati</option>
+              </select>
+            </div>
+B) <thead> tabella giornaliera
+
+HTML
+          <thead>
+            <tr class="bg-slate-800 text-white text-[10px] uppercase tracking-wider">
+              <th class="px-2 py-2 text-center w-14">Ord.</th>
+              <th class="px-2 py-2 text-left">Codice</th>
+              <th class="px-2 py-2 text-left">Ragione Sociale / Note</th>
+              <th class="px-2 py-2 text-left">Località / Indirizzo</th>
+              <th class="px-2 py-2 text-center">PR</th>
+              <th class="px-2 py-2 text-center">Carico → Scarico</th>
+              <th class="px-2 py-2 text-center">Fatture/DDT</th>
+              <th class="px-2 py-2 text-center">Colli</th>
+              <th class="px-2 py-2 text-center">P.Int.</th>
+              <th class="px-2 py-2 text-center bg-amber-600">Posti</th>
+              <th class="px-2 py-2 text-left">Vettore</th>
+              <th class="px-2 py-2 text-left">Giro</th>
+              <th class="no-print px-2 py-2 text-center">Maps</th>
+              <th class="no-print px-2 py-2 text-center">Azioni</th>
+              <th class="no-print px-2 py-2 text-center">Cons.</th>
+            </tr>
+          </thead>
+C) toggleDelivered + getFilteredDailyRows
+
+JavaScript
+    function toggleDelivered(id, isDelivered) {
+      const row = getDayRows().find((r) => r.id === id);
+      if (!row) return;
+      row.delivered = Boolean(isDelivered);
+      row.deliveredAt = isDelivered ? new Date().toISOString() : null;
+      saveDb();
+      renderDailyView();
+    }
+
+    function getFilteredDailyRows() {
+      const giroFilter = document.getElementById('filterGiroSelect').value;
+      const carrierFilter = document.getElementById('filterCarrierSelect').value;
+      const delFilter = document.getElementById('filterDeliveredSelect')?.value || 'ALL';
+      const seqMode = document.getElementById('sequenceModeSelect').value;
+      const clientMap = new Map(db.clients.map((c) => [String(c.code).trim().toLowerCase(), c]));
+      const list = getDayRows()
+        .map((r, idx) => {
+          const cl = clientMap.get(String(r.code || '').trim().toLowerCase());
+          const merged = cl ? {
+            ...r,
+            name: cl.name || r.name,
+            city: cl.city || '',
+            address: cl.address || '',
+            prov: cl.prov || '',
+            payment: cl.payment || '',
+            phone: r.phone || cl.phone || ''
+          } : r;
+          return { row: merged, unloadSeq: idx + 1 };
+        })
+        .filter((x) => {
+          if (giroFilter !== 'ALL' && x.row.giro !== giroFilter) return false;
+          if (carrierFilter !== 'ALL' && x.row.carrier !== carrierFilter) return false;
+          const isDel = Boolean(x.row.delivered);
+          if (delFilter === 'PENDING' && isDel) return false;
+          if (delFilter === 'DELIVERED' && !isDel) return false;
+          return true;
+        });
+      if (seqMode === 'load') list.reverse();
+      return list.map((x, i) => ({
+        ...x.row,
+        unloadSeq: x.unloadSeq,
+        loadSeq: i + 1
+      }));
+    }
+D) In renderDailyView()
+
+Riga vuota: colspan="15".
+
+Apertura riga: <tr class="border-b border-slate-200 hover:bg-slate-50 ${r.delivered ? 'row-delivered' : ''}">.
+
+Tag ora spunta (dopo ${escapeHtml(r.name)}):
+${r.delivered && r.deliveredAt ? CONS. ${new Date(r.deliveredAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} : ''}.
+
+Cella spunta (subito prima di </tr>):
+
+HTML
+              <td class="no-print px-2 py-1.5 text-center align-top whitespace-nowrap">
+                <input type="checkbox" ${r.delivered ? 'checked' : ''} onchange="toggleDelivered('${r.id}', this.checked)" class="w-4 h-4 accent-emerald-600 cursor-pointer" title="Segna come consegnato" />
+              </td>
+Dopo il commit su GitHub, fai Ctrl+F5 sull'app e spunta una riga per verificare che resti verde anche dopo il reload/sync.
+
+ok ma visto che ora hai tutto il codice, restituiscimelo direttamente completamente aggiornato
+
+Il tuo file HTML aggiornato è pronto per il caricamento su GitHub:
+
+Icona HTML
+index
+ HTML 
+Correzioni incluse in index.html
+Filtro Stato Consegna: spostato fuori da <select id="filterCarrierSelect"> e collegato correttamente a renderDailyView().
+
+Intestazione <thead>: inserita la colonna Cons. dentro il <tr ...>, subito dopo Azioni, e aggiornato colspan="15" nella riga vuota.
+
+JavaScript (getFilteredDailyRows e toggleDelivered): spostato il filtro delFilter dentro .filter((x) => { ... }) e aggiunta la funzione toggleDelivered(id, isDelivered) che salva lo stato e l'orario di conferma (deliveredAt).
+
+Evidenziazione visiva in tabella: aggiunta la classe row-delivered, il badge verde con l'orario (CONS. HH:MM) e la checkbox in fondo a ogni riga.
+
+Stampe e sync Cloud: mantenuta l'esclusione delle evidenziazioni verdi in stampa A4 e preservata l'integrazione Supabase esistente.
+
+Caricalo direttamente su GitHub al posto del vecchio index.html, poi apri la pagina e premi Ctrl + F5 per svuotare la cache del browser.
+
+
+
+
+
+
+
+Gemini è un'AI e può fare errori, anche in merito a persone. La tua privacy e GeminiSi apre in una nuova finestra
+
+Analisi in corso…
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -43,6 +726,23 @@
       background: #f3f4f6;
       font-weight: 700;
     }
+    tr.row-delivered {
+      background-color: #dcfce7 !important;
+      box-shadow: inset 4px 0 0 #16a34a;
+    }
+    tr.row-delivered td {
+      color: #14532d;
+    }
+    .delivered-tag {
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: #16a34a;
+      color: #ffffff;
+      margin-left: 4px;
+    }
     @media print {
       html, body {
         background: #ffffff !important;
@@ -51,6 +751,16 @@
         color: #000000 !important;
       }
       .no-print {
+        display: none !important;
+      }
+      tr.row-delivered {
+        background-color: transparent !important;
+        box-shadow: none !important;
+      }
+      tr.row-delivered td {
+        color: #000000 !important;
+      }
+      .delivered-tag {
         display: none !important;
       }
       body.mode-daily .print-daily {
@@ -132,14 +842,13 @@
           Import / Backup
         </button>
         <button type="button" onclick="switchTab('guide')" id="tab-guide" class="tab-btn text-xs font-semibold px-3 py-1.5 rounded border border-amber-400 bg-amber-500 text-slate-950 hover:bg-amber-400 cursor-pointer">
-         
           Guida PDF
         </button>
       </div>
     </div>
   </header>
-  <span id="cloudStatusBadge" class="text-[11px] font-bold px-2 py-1 rounded bg-slate-800 border border-slate-600 text-slate-300">Cloud: avvio...</span>
-        <button type="button" onclick="forceCloudSync()" class="text-xs font-bold px-2.5 py-1.5 rounded border border-emerald-400 bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">Sync ora</button>
+  <span id="cloudStatusBadge" class="no-print text-[11px] font-bold px-2 py-1 rounded bg-slate-800 border border-slate-600 text-slate-300">Cloud: avvio...</span>
+  <button type="button" onclick="forceCloudSync()" class="no-print text-xs font-bold px-2.5 py-1.5 rounded border border-emerald-400 bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">Sync ora</button>
 
   <main class="max-w-[1640px] mx-auto p-3 lg:p-4 space-y-3">
 
@@ -173,6 +882,14 @@
               <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Filtra Vettore</label>
               <select id="filterCarrierSelect" onchange="renderDailyView()" class="border border-slate-300 rounded px-2.5 py-1.5 text-xs bg-white min-w-[135px]">
                 <option value="ALL">Tutti i vettori</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-600 mb-0.5">Stato Consegna</label>
+              <select id="filterDeliveredSelect" onchange="renderDailyView()" class="border border-slate-300 rounded px-2.5 py-1.5 text-xs bg-white min-w-[130px]">
+                <option value="ALL">Tutti</option>
+                <option value="PENDING">Da consegnare</option>
+                <option value="DELIVERED">Solo consegnati</option>
               </select>
             </div>
             <div>
@@ -379,6 +1096,7 @@
               <th class="px-2 py-2 text-left">Giro</th>
               <th class="no-print px-2 py-2 text-center">Maps</th>
               <th class="no-print px-2 py-2 text-center">Azioni</th>
+              <th class="no-print px-2 py-2 text-center">Cons.</th>
             </tr>
           </thead>
           <tbody id="dailyTableBody"></tbody>
@@ -610,7 +1328,7 @@
         <div class="border border-slate-200 rounded-lg p-3.5 bg-slate-50">
           <h3 class="font-black uppercase text-slate-900 mb-1.5">1. Regola d'Oro &amp; Salvataggio</h3>
           <ul class="list-disc pl-4 space-y-1 text-slate-700">
-            <li>I dati (clienti, vettori, giri, schemi consegna, storico giorni, viaggi) si salvano <strong>automaticamente nel browser</strong> su questo PC.</li>
+            <li>I dati (clienti, vettori, giri, schemi consegna, storico giorni, viaggi) si salvano <strong>automaticamente nel browser</strong> su questo PC e si sincronizzano via Cloud.</li>
             <li>Un solo operatore (dispatcher) modifica la programmazione; ai colleghi del traffico si invia lo <strong>Snapshot HTML</strong> di sola lettura (a tema chiaro forzato).</li>
             <li><strong>Prima di aggiornare il file HTML</strong> o cambiare PC, fai sempre <em>Import / Backup → Scarica Backup Completo (.json)</em>.</li>
           </ul>
@@ -630,7 +1348,7 @@
             <li>Seleziona la <strong>Data Carico (A)</strong>.</li>
             <li>Digita il <strong>Codice Cliente</strong>: anagrafica, vettore e giro predefiniti si compilano da soli.</li>
             <li>Inserisci solo <strong>Colli</strong> e <strong>P.Int.</strong>: i <strong>Posti</strong> si calcolano con <span class="font-mono">(Colli/70 + 0,5) + P.Int.</span>.</li>
-            <li>Le modifiche all'anagrafica clienti si sincronizzano in tempo reale sulle righe già caricate.</li>
+            <li>Spunta la colonna <strong>Cons.</strong> per segnare i clienti consegnati (si evidenziano in verde chiaro con l'orario di conferma).</li>
           </ol>
         </div>
 
@@ -978,7 +1696,9 @@
         carrier: document.getElementById('addCarrierSelect').value || (cl ? cl.carrier : ''),
         giro: document.getElementById('addGiroSelect').value || (cl ? cl.giro : ''),
         badge: document.getElementById('addBadgeSelect').value || '',
-        note: document.getElementById('addNoteInput').value.trim()
+        note: document.getElementById('addNoteInput').value.trim(),
+        delivered: false,
+        deliveredAt: null
       });
       saveDb();
       document.getElementById('addCodeInput').value = '';
@@ -1040,6 +1760,15 @@
       renderDailyView();
     }
 
+    function toggleDelivered(id, isDelivered) {
+      const row = getDayRows().find((r) => r.id === id);
+      if (!row) return;
+      row.delivered = Boolean(isDelivered);
+      row.deliveredAt = isDelivered ? new Date().toISOString() : null;
+      saveDb();
+      renderDailyView();
+    }
+
     function getTripKey(giroName) {
       return currentDate + '__' + giroName;
     }
@@ -1071,6 +1800,7 @@
     function getFilteredDailyRows() {
       const giroFilter = document.getElementById('filterGiroSelect').value;
       const carrierFilter = document.getElementById('filterCarrierSelect').value;
+      const delFilter = document.getElementById('filterDeliveredSelect')?.value || 'ALL';
       const seqMode = document.getElementById('sequenceModeSelect').value;
       const clientMap = new Map(db.clients.map((c) => [String(c.code).trim().toLowerCase(), c]));
       const list = getDayRows()
@@ -1090,6 +1820,9 @@
         .filter((x) => {
           if (giroFilter !== 'ALL' && x.row.giro !== giroFilter) return false;
           if (carrierFilter !== 'ALL' && x.row.carrier !== carrierFilter) return false;
+          const isDel = Boolean(x.row.delivered);
+          if (delFilter === 'PENDING' && isDel) return false;
+          if (delFilter === 'DELIVERED' && !isDel) return false;
           return true;
         });
       if (seqMode === 'load') list.reverse();
@@ -1228,7 +1961,7 @@
       const byCarrier = {};
 
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="14" class="text-center py-6 text-slate-500 text-xs">Nessuna consegna inserita per questa data / filtro.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="15" class="text-center py-6 text-slate-500 text-xs">Nessuna consegna inserita per questa data / filtro.</td></tr>`;
       } else {
         tbody.innerHTML = rows.map((r, i) => {
           const posti = formatPosti(r.colli, r.pInt);
@@ -1247,9 +1980,12 @@
           const rowSchemaOpts = `<option value="AUTO" ${schemaVal === 'AUTO' ? 'selected' : ''}>Auto</option>` + db.deliverySchemas
             .map((s) => `<option value="${escapeHtml(s.code)}" ${s.code === schemaVal ? 'selected' : ''}>${escapeHtml(s.code)}</option>`)
             .join('');
+          const delTag = (r.delivered && r.deliveredAt)
+            ? `<span class="delivered-tag">CONS. ${new Date(r.deliveredAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</span>`
+            : (r.delivered ? `<span class="delivered-tag">CONSEGNATO</span>` : '');
 
           return `
-            <tr class="border-b border-slate-200 hover:bg-slate-50">
+            <tr class="border-b border-slate-200 hover:bg-slate-50 ${r.delivered ? 'row-delivered' : ''}">
               <td class="px-1.5 py-1.5 text-center align-top whitespace-nowrap">
                 <div class="font-black text-[10px] text-slate-700">${displaySeq}</div>
                 <div class="no-print flex justify-center gap-0.5 mt-0.5">
@@ -1259,7 +1995,7 @@
               </td>
               <td class="px-2 py-1.5 font-mono font-bold align-top">${escapeHtml(r.code)}</td>
               <td class="px-2 py-1.5 align-top">
-                <div class="font-bold text-slate-900">${getBadgeHtml(r.badge)}${escapeHtml(r.name)}</div>
+                <div class="font-bold text-slate-900">${getBadgeHtml(r.badge)}${escapeHtml(r.name)}${delTag}</div>
                 ${r.note ? `<div class="text-[10px] text-rose-700 font-semibold mt-0.5">${escapeHtml(r.note)}</div>` : ''}
               </td>
               <td class="px-2 py-1.5 align-top">
@@ -1297,6 +2033,9 @@
               </td>
               <td class="no-print px-2 py-1.5 text-center align-top">
                 <button type="button" onclick="deleteDeliveryRow('${r.id}')" class="text-red-600 hover:text-red-800 font-bold text-[11px] cursor-pointer">✕</button>
+              </td>
+              <td class="no-print px-2 py-1.5 text-center align-top whitespace-nowrap">
+                <input type="checkbox" ${r.delivered ? 'checked' : ''} onchange="toggleDelivered('${r.id}', this.checked)" class="w-4 h-4 accent-emerald-600 cursor-pointer" title="Segna come consegnato" />
               </td>
             </tr>
           `;
@@ -1567,11 +2306,11 @@
     function exportDailyCsv() {
       const rows = getFilteredDailyRows();
       if (!rows.length) { showToast('Nessuna riga da esportare.', true); return; }
-      const header = ['Seq', 'Data_Carico', 'Data_Scarico', 'Schema', 'Codice', 'Ragione Sociale', 'Localita', 'PR', 'Fatture_DDT', 'Colli', 'P.Int.', 'Posti', 'Vettore', 'Giro', 'Note'];
+      const header = ['Seq', 'Data_Carico', 'Data_Scarico', 'Schema', 'Codice', 'Ragione Sociale', 'Localita', 'PR', 'Fatture_DDT', 'Colli', 'P.Int.', 'Posti', 'Vettore', 'Giro', 'Note', 'Consegnato'];
       const lines = [header.join(';')];
       rows.forEach((r, i) => {
         const win = resolveDeliveryWindow(currentDate, r.deliverySchema);
-        lines.push([i + 1, currentDate, win.unloadIso, win.labelCode, r.code, r.name, r.city, r.prov, r.invoices || '', r.colli, r.pInt, formatPosti(r.colli, r.pInt), r.carrier, r.giro, r.note]
+        lines.push([i + 1, currentDate, win.unloadIso, win.labelCode, r.code, r.name, r.city, r.prov, r.invoices || '', r.colli, r.pInt, formatPosti(r.colli, r.pInt), r.carrier, r.giro, r.note, r.delivered ? 'SÌ' : 'NO']
           .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';'));
       });
       const a = document.createElement('a');
@@ -1922,7 +2661,7 @@
         sync: 'bg-sky-950 border-sky-400 text-sky-200',
         err: 'bg-rose-950 border-rose-500 text-rose-200'
       };
-      el.className = 'text-[11px] font-bold px-2 py-1 rounded border ' + (map[tone] || map.neutral);
+      el.className = 'no-print text-[11px] font-bold px-2 py-1 rounded border ' + (map[tone] || map.neutral);
       el.textContent = text;
     }
 
@@ -2026,3 +2765,5 @@
   </script>
 </body>
 </html>
+index.html
+Visualizzazione di index.html.
